@@ -324,16 +324,35 @@ jobs:
       - uses: actions/checkout@v4
 
       # What ounce-devkit's install.sh does. The devkit is built with the
-      # devkitA64 devkitPro serves now, which can be newer than the image's.
+      # devkitA64 devkitPro serves now, which is newer than the image's, and
+      # asks for that. devkitPro's package server turns CI machines away at
+      # times, though, so it is asked a few times; if it still says no, the
+      # image's devkitA64 has to do -- the devkit's packages link with it --
+      # and the [ounce] repository is synced by itself.
       - name: Install ounce-devkit
         run: |
           curl -fsSL -o /tmp/ounce.gpg "${OUNCE_REPO}/ounce.gpg"
           dkp-pacman-key --add /tmp/ounce.gpg
           dkp-pacman-key --lsign-key "${OUNCE_KEY}"
           printf '\n[ounce]\nServer = %s\n' "${OUNCE_REPO}" >> /opt/devkitpro/pacman/etc/pacman.conf
-          dkp-pacman -Sy --noconfirm devkitA64
-          dkp-pacman -S --needed --noconfirm libounce ouncevk libkaihen
-          dkp-pacman -Q libounce ouncevk libkaihen
+
+          updated=0
+          for wait in 20 40 80 0; do
+            if dkp-pacman -Sy --noconfirm devkitA64; then
+              updated=1
+              break
+            fi
+            sleep "${wait}"
+          done
+
+          if [ "${updated}" = 1 ]; then
+            dkp-pacman -S --needed --noconfirm libounce ouncevk libkaihen
+          else
+            echo "::warning::devkitPro's package server could not be reached, so the Switch 2 build uses the image's devkitA64, which is older than the one ounce-devkit is built with."
+            printf '[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n\n[ounce]\nServer = %s\n' "${OUNCE_REPO}" > /tmp/ounce.conf
+            dkp-pacman --config /tmp/ounce.conf -Sy --needed --noconfirm libounce ouncevk libkaihen
+          fi
+          dkp-pacman -Q devkitA64 libounce ouncevk libkaihen
 
       # The toolchain file is libounce's. It keeps CMake's name for the system
       # as NintendoSwitch, so cmake/Platforms/NintendoSwitch.cmake is used, and
