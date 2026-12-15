@@ -1,6 +1,8 @@
 add_executable(${PROJECT_NAME} ${HATCH_SOURCES})
 target_compile_definitions(${PROJECT_NAME} PRIVATE -DLINUX)
 
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Winline -Wempty-body -Winit-self -Wshadow=local -Wno-missing-field-initializers -Wno-unused-parameter -Wno-template-id-cdtor -Wno-c++20-compat")
+
 # Builds against an SDL2 that was built from source, through the CMake package
 # SDL2 installs, which knows every library its static build needs. This is how
 # the release workflow gets an executable that carries SDL2 with it instead of
