@@ -2401,7 +2401,7 @@ Entity* Scene::SpawnObject(const char* objectName, float x, float y) {
 Entity* Scene::TrySpawnObject(ObjectList* list, float x, float y) {
 	try {
 		return Scene::SpawnObject(list, x, y);
-	} catch (const std::runtime_error&) {
+	} catch (const std::runtime_error& error) { // named for the Xbox; see XboxCompat.h
 		return nullptr;
 	}
 }
@@ -2410,7 +2410,7 @@ Entity* Scene::TrySpawnObject(ObjectList* list, float x, float y) {
 Entity* Scene::TrySpawnObject(const char* objectName, float x, float y) {
 	try {
 		return Scene::SpawnObject(objectName, x, y);
-	} catch (const std::runtime_error&) {
+	} catch (const std::runtime_error& error) { // named for the Xbox; see XboxCompat.h
 		return nullptr;
 	}
 }
