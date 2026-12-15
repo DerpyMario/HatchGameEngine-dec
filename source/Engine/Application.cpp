@@ -313,7 +313,11 @@ void Application::Init(int argc, char* args[]) {
 	Application::DisposeGameConfig();
 
 	// Set application name
+	// The hint arrived in SDL 2.0.18; older SDLs, such as the Xbox's, go
+	// without it.
+#ifdef SDL_HINT_APP_NAME
 	SDL_SetHint(SDL_HINT_APP_NAME, GameTitleShort);
+#endif
 
 	// Needs to be done after the settings are read and before Graphics::Init()
 	Graphics::ChooseBackend();
