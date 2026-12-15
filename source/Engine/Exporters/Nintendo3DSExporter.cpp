@@ -1,17 +1,6 @@
 #include <Engine/Exporters/Nintendo3DSExporter.h>
 
 #include <Engine/Application.h>
-#include <Engine/Diagnostics/Log.h>
-#include <Engine/Diagnostics/Memory.h>
-#include <Engine/Filesystem/Directory.h>
-#include <Engine/Filesystem/File.h>
-#include <Engine/Filesystem/Path.h>
-#include <Engine/Graphics.h>
-#include <Engine/Hashing/CRC32.h>
-#include <Engine/IO/Compression/ZLibStream.h>
-#include <Engine/ResourceTypes/ImageFormats/PNG.h>
-#include <Engine/ResourceTypes/ResourceManager.h>
-#include <Engine/Utilities/ColorUtils.h>
 #include <Engine/Utilities/StringUtils.h>
 
 // Packing a game into a .3dsx.
@@ -106,164 +95,6 @@ static vector<Uint16> ToUTF16(const char* text) {
     }
 
     return out;
-}
-
-bool Nintendo3DSExporter::ReadFile(const char* path, vector<Uint8>* out) {
-    FILE* f = fopen(path, "rb");
-    if (!f)
-        return false;
-
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-
-    if (size < 0) {
-        fclose(f);
-        return false;
-    }
-
-    out->resize((size_t)size);
-    bool ok = size == 0 || fread(out->data(), 1, (size_t)size, f) == (size_t)size;
-    fclose(f);
-
-    return ok;
-}
-
-bool Nintendo3DSExporter::WriteFile(const char* path, const vector<Uint8>& data) {
-    FILE* f = fopen(path, "wb");
-    if (!f)
-        return false;
-
-    bool ok = data.size() == 0 || fwrite(data.data(), 1, data.size(), f) == data.size();
-    fclose(f);
-
-    return ok;
-}
-
-// The runtime the export was pointed at, or failing that one sitting beside the
-// engine doing the exporting, which is where a release would put it.
-bool Nintendo3DSExporter::FindRuntime(const char* requested, std::string* out) {
-    if (requested && requested[0]) {
-        *out = requested;
-        return File::Exists(requested);
-    }
-
-    char* base = SDL_GetBasePath();
-    if (base) {
-        *out = std::string(base) + "HatchGameEngine.3dsx";
-        SDL_free(base);
-
-        if (File::Exists(out->c_str()))
-            return true;
-    }
-
-    return false;
-}
-
-// Every file under the folder, as a .hatch: the same archive the engine reads a
-// shipped game from, and so the same one it reads this one from on the 3DS. An
-// entry is named by the CRC-32 of its path inside the folder, which is what the
-// engine looks it up by; it is kept compressed when that makes it smaller.
-bool Nintendo3DSExporter::PackFolder(const char* folder, vector<Uint8>* out, Nintendo3DSExportResult* result) {
-    std::vector<std::filesystem::path> found;
-    Directory::GetFiles(&found, folder, "*", true);
-
-    std::string root = Path::Normalize(Path::ToAbsolute(std::string(folder)));
-    if (root.size() && root.back() != '/')
-        root += '/';
-
-    struct Entry {
-        Uint32 Hash;
-        Uint64 Size;
-        vector<Uint8> Stored;
-    };
-    vector<Entry> entries;
-
-    for (size_t i = 0; i < found.size(); i++) {
-        std::string path = Path::Normalize(Path::ToAbsolute(Path::ToString(found[i])));
-        if (!StringUtils::StartsWith(path.c_str(), root.c_str()))
-            continue;
-
-        std::string name = path.substr(root.size());
-
-        // Hidden files are the operating system's or a tool's, not the game's.
-        std::string filename = StringUtils::GetFilename(name.c_str());
-        if (filename.size() == 0 || filename[0] == '.')
-            continue;
-
-        vector<Uint8> data;
-        if (!ReadFile(path.c_str(), &data)) {
-            snprintf(result->Message, sizeof(result->Message), "Could not read \"%s\".", path.c_str());
-            return false;
-        }
-
-        Entry entry;
-        entry.Hash = CRC32::EncryptString(name.c_str());
-        entry.Size = data.size();
-
-        void* compressed = nullptr;
-        size_t compressedSize = 0;
-        if (data.size() && ZLibStream::Compress(data.data(), data.size(), &compressed, &compressedSize) &&
-            compressedSize < data.size()) {
-            entry.Stored.assign((Uint8*)compressed, (Uint8*)compressed + compressedSize);
-        }
-        else {
-            // The reader takes an entry whose two sizes match to be stored
-            // as it is, so one that would not shrink is kept that way.
-            entry.Stored = data;
-        }
-        if (compressed)
-            Memory::Free(compressed);
-
-        for (size_t e = 0; e < entries.size(); e++) {
-            if (entries[e].Hash == entry.Hash) {
-                snprintf(result->Message, sizeof(result->Message),
-                    "\"%s\" has the same name hash as another file, so the engine could not tell them apart.",
-                    name.c_str());
-                return false;
-            }
-        }
-
-        result->DataBytes += data.size();
-        entries.push_back(entry);
-    }
-
-    if (entries.size() == 0) {
-        snprintf(result->Message, sizeof(result->Message), "There are no files in \"%s\" to pack.", folder);
-        return false;
-    }
-    if (entries.size() > 0xFFFF) {
-        snprintf(result->Message, sizeof(result->Message),
-            "%d files is more than a .hatch can list (65535).", (int)entries.size());
-        return false;
-    }
-
-    // Magic, version 1.0.0, the file count, then a 32-byte table entry for
-    // each file, then the files.
-    const char magic[] = { 'H', 'A', 'T', 'C', 'H' };
-    out->insert(out->end(), magic, magic + sizeof(magic));
-    out->push_back(1);
-    out->push_back(0);
-    out->push_back(0);
-    PushU16(out, (Uint16)entries.size());
-
-    Uint64 offset = out->size() + 32 * entries.size();
-    for (size_t e = 0; e < entries.size(); e++) {
-        PushU32(out, entries[e].Hash);
-        PushU64(out, offset);
-        PushU64(out, entries[e].Size);
-        PushU32(out, 0); // not encrypted
-        PushU64(out, entries[e].Stored.size());
-
-        offset += entries[e].Stored.size();
-    }
-
-    for (size_t e = 0; e < entries.size(); e++)
-        out->insert(out->end(), entries[e].Stored.begin(), entries[e].Stored.end());
-
-    result->FileCount = (int)entries.size();
-
-    return true;
 }
 
 // The hash libctru uses to find a name in a RomFS directory: the parent's
@@ -367,37 +198,6 @@ void Nintendo3DSExporter::PutTitle(Uint8* field, size_t fieldBytes, const char* 
         PutU16(field + i * 2, units[i]);
 }
 
-bool Nintendo3DSExporter::LoadIcon(const char* path, vector<Uint32>* rgba, int* width, int* height) {
-    Stream* stream = File::Open(path, File::READ_ACCESS);
-    if (!stream)
-        return false;
-
-    // Palettes would hand the pixels back as indices.
-    bool usePalettes = Graphics::UsePalettes;
-    Graphics::UsePalettes = false;
-    PNG* png = PNG::Load(stream);
-    Graphics::UsePalettes = usePalettes;
-    stream->Close();
-
-    if (!png)
-        return false;
-
-    *width = (int)png->Width;
-    *height = (int)png->Height;
-    rgba->resize(png->Width * png->Height);
-
-    Uint32* pixels = (Uint32*)png->Data;
-    for (size_t i = 0; i < rgba->size(); i++) {
-        Uint8 r, g, b, a;
-        ColorUtils::GetChannels(pixels[i], Graphics::PreferredPixelFormat, r, g, b, a);
-        (*rgba)[i] = ((Uint32)r << 24) | ((Uint32)g << 16) | ((Uint32)b << 8) | a;
-    }
-
-    delete png;
-
-    return *width > 0 && *height > 0;
-}
-
 // An icon is RGB565, in 8x8 tiles, the pixels of each tile in Z order -- the
 // order the 3DS's GPU reads textures in. The picture is averaged down (or
 // repeated up) to the size, and anything see-through is laid over white, which
@@ -476,15 +276,14 @@ bool Nintendo3DSExporter::BuildSMDH(const Uint8* runtimeSMDH, const char* iconPa
     }
 
     if (iconPath && iconPath[0]) {
-        vector<Uint32> rgba;
-        int width = 0, height = 0;
-        if (!LoadIcon(iconPath, &rgba, &width, &height)) {
-            snprintf(error, errorSize, "Could not read the icon \"%s\"; it has to be a PNG.", iconPath);
+        ConsoleExportImage image;
+        if (!ConsoleExport::ReadImage(iconPath, &image)) {
+            snprintf(error, errorSize, "Could not read the icon \"%s\"; it has to be a PNG or a JPEG.", iconPath);
             return false;
         }
 
-        PutIcon(smdh + SMDH_SMALL_ICON_OFFSET, 24, rgba, width, height);
-        PutIcon(smdh + SMDH_LARGE_ICON_OFFSET, 48, rgba, width, height);
+        PutIcon(smdh + SMDH_SMALL_ICON_OFFSET, 24, image.Pixels, image.Width, image.Height);
+        PutIcon(smdh + SMDH_LARGE_ICON_OFFSET, 48, image.Pixels, image.Width, image.Height);
     }
 
     return true;
@@ -497,15 +296,15 @@ Nintendo3DSExportResult Nintendo3DSExporter::Export(const char* outputPath, cons
     // ---- the runtime ----
 
     std::string runtimeFile;
-    if (!FindRuntime(runtimePath, &runtimeFile)) {
+    if (!ConsoleExport::FindRuntime(runtimePath, "HatchGameEngine.3dsx", &runtimeFile)) {
         snprintf(result.Message, sizeof(result.Message),
             "No 3DS runtime at \"%s\". Build the engine for the 3DS (see the README) and pass its .3dsx with --3ds-runtime.",
-            runtimeFile.size() ? runtimeFile.c_str() : "HatchGameEngine.3dsx");
+            runtimeFile.c_str());
         return result;
     }
 
     vector<Uint8> runtime;
-    if (!ReadFile(runtimeFile.c_str(), &runtime) || runtime.size() < _3DSX_HEADER_SIZE ||
+    if (!ConsoleExport::ReadFile(runtimeFile.c_str(), &runtime) || runtime.size() < _3DSX_HEADER_SIZE ||
         memcmp(runtime.data(), "3DSX", 4) != 0) {
         snprintf(result.Message, sizeof(result.Message), "\"%s\" is not a .3dsx.", runtimeFile.c_str());
         return result;
@@ -555,25 +354,8 @@ Nintendo3DSExportResult Nintendo3DSExporter::Export(const char* outputPath, cons
     // ---- the game ----
 
     vector<Uint8> dataHatch;
-    if (ResourceManager::DataFolderPath[0]) {
-        if (!PackFolder(ResourceManager::DataFolderPath, &dataHatch, &result))
-            return result;
-    }
-    else if (ResourceManager::DataFilePath[0]) {
-        // Already a .hatch, so it goes in as it is.
-        if (!ReadFile(ResourceManager::DataFilePath, &dataHatch)) {
-            snprintf(result.Message, sizeof(result.Message), "Could not read \"%s\".", ResourceManager::DataFilePath);
-            return result;
-        }
-        result.DataBytes = dataHatch.size();
-    }
-    else {
-        StringUtils::Copy(result.Message,
-            "There is no game loaded to export. Point the engine at one with --project-dir or --resource-file.",
-            sizeof(result.Message));
+    if (!ConsoleExport::PackGame(&dataHatch, &result))
         return result;
-    }
-    result.PackedBytes = dataHatch.size();
 
     vector<Uint8> romfs;
     BuildRomFS(DATA_FILE_NAME, dataHatch, &romfs);
@@ -602,32 +384,13 @@ Nintendo3DSExportResult Nintendo3DSExporter::Export(const char* outputPath, cons
     output.insert(output.end(), smdh.begin(), smdh.end());
     output.insert(output.end(), romfs.begin(), romfs.end());
 
-    if (!WriteFile(outputPath, output)) {
+    if (!ConsoleExport::WriteFile(outputPath, output)) {
         snprintf(result.Message, sizeof(result.Message), "Could not write \"%s\".", outputPath);
         return result;
     }
 
     result.OutputBytes = output.size();
-    result.Success = true;
-
-    if (result.FileCount) {
-        snprintf(result.Message, sizeof(result.Message),
-            "Wrote %s: %d file(s), %zu bytes packed into %zu, on %zu bytes of engine; %zu bytes in all.",
-            outputPath,
-            result.FileCount,
-            result.DataBytes,
-            result.PackedBytes,
-            result.RuntimeBytes,
-            result.OutputBytes);
-    }
-    else {
-        snprintf(result.Message, sizeof(result.Message),
-            "Wrote %s: the game's %zu-byte .hatch as it was, on %zu bytes of engine; %zu bytes in all.",
-            outputPath,
-            result.PackedBytes,
-            result.RuntimeBytes,
-            result.OutputBytes);
-    }
+    ConsoleExport::Report(&result, outputPath);
 
     return result;
 }

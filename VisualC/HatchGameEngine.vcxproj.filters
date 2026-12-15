@@ -510,6 +510,9 @@
     <ClCompile Include="..\source\Engine\Scene\TileLayer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\Engine\Exporters\ConsoleExport.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\source\Engine\Exporters\DreamcastExporter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -525,6 +528,12 @@
     <ClCompile Include="..\source\Engine\Exporters\Nintendo3DSExporter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\Engine\Exporters\PS4Exporter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Engine\Exporters\PS5Exporter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\source\Engine\Exporters\Sega32XExporter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -535,6 +544,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\source\Engine\Exporters\SegaVDPConverter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Engine\Exporters\SwitchExporter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\source\Engine\Platforms\3DS\System.cpp">
@@ -701,6 +713,9 @@
     <ClInclude Include="..\source\Libraries\spng.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\Engine\Exporters\ConsoleExport.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\source\Engine\Exporters\DreamcastExporter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -728,6 +743,12 @@
     <ClInclude Include="..\source\Engine\Exporters\Nintendo3DSExporter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\source\Engine\Exporters\PS4Exporter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Engine\Exporters\PS5Exporter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\source\Engine\Exporters\Sega32XExporter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -747,6 +768,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\source\Engine\Exporters\SegaVDPTypes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Engine\Exporters\SwitchExporter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\source\Engine\Includes\WebStorage.h">

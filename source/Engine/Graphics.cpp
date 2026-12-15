@@ -223,8 +223,13 @@ void Graphics::ChooseBackend() {
 	}
 #endif
 
+	// The SDL2 renderer copies textures but has no shapes. When it is the only
+	// renderer the build has -- as on the consoles without OpenGL -- the
+	// engine's software renderer draws every view and SDL2 only shows them,
+	// whether SDL2 itself draws in software or on a GPU.
 	if (!Graphics::Renderer) {
 		Graphics::Renderer = "sdl2";
+		Graphics::SoftwareViewsRequired = true;
 		SDL2Renderer::SetGraphicsFunctions();
 	}
 }

@@ -16,10 +16,12 @@ if(USING_OPENGL)
 endif()
 
 set(ICON_FILE "meta/nx/icon.jpg" CACHE FILEPATH "Optional path to a jpg icon")
+# A game can be built in, from a folder holding its Data.hatch, or put into a
+# built .nro afterwards with the engine's --export-switch. Either way the
+# engine finds it in the RomFS when it starts.
 set(ROMFS_PATH "" CACHE PATH "Optional path to a folder containing game data")
 if (NOT ROMFS_PATH STREQUAL "")
   message(STATUS "SWITCH: Building with romfs: ${ROMFS_PATH}")
-  target_compile_definitions(${PROJECT_NAME} PRIVATE -DSWITCH_ROMFS)
   nx_create_nro(${PROJECT_NAME} ICON ${ICON_FILE} ROMFS ${ROMFS_PATH})
 else()
   message(STATUS "SWITCH: Building without romfs")

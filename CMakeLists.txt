@@ -62,7 +62,7 @@ else()
 endif()
 
 # linenoise drives a terminal, which the consoles and the browser do not have.
-if(NOT NINTENDO_SWITCH AND NOT NINTENDO_3DS AND NOT NXDK AND NOT EMSCRIPTEN)
+if(NOT NINTENDO_SWITCH AND NOT NINTENDO_3DS AND NOT NXDK AND NOT EMSCRIPTEN AND NOT PS4 AND NOT PS5)
   option(ENABLE_USING_LINENOISE "Use linenoise-ng for the script debugger command line interface" ON)
   if (ENABLE_USING_LINENOISE)
     list(APPEND LIBRARY_SOURCES
@@ -86,10 +86,14 @@ option(USING_OPENGL "Use OpenGL" ON)
 set(HATCH_SOURCES ${C_SOURCES} ${CPP_SOURCES} ${LIBRARY_SOURCES})
 
 # Find platform cmake file. nxdk's toolchain calls the system it targets
-# Generic, which says nothing about it being an Xbox, so it is asked about by
-# name instead.
+# Generic, and the PlayStations' call theirs FreeBSD, which says nothing about
+# which machine it is, so those are asked about by name instead.
 if(NXDK)
   set(HATCH_PLATFORM_NAME "Xbox")
+elseif(PS5)
+  set(HATCH_PLATFORM_NAME "PS5")
+elseif(PS4)
+  set(HATCH_PLATFORM_NAME "PS4")
 else()
   set(HATCH_PLATFORM_NAME "${CMAKE_SYSTEM_NAME}")
 endif()

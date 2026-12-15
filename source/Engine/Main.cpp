@@ -15,9 +15,10 @@ int main(int argc, char* argv[]) {
 	Log::Init();
 	socketInitializeDefault();
 	nxlinkStdio();
-#if defined(SWITCH_ROMFS)
+	// A game built in, or exported with --export-switch, is in the .nro's
+	// RomFS. Without one this fails, harmlessly, and the game is looked for
+	// beside the .nro instead.
 	romfsInit();
-#endif
 	// pcvInitialize();
 	// pcvSetClockRate(PcvModule_CpuBus, 1581000000); // normal:
 	// 1020000000, overclock: 1581000000, strong overclock:
@@ -32,9 +33,7 @@ int main(int argc, char* argv[]) {
 #if SWITCH
 // pcvSetClockRate(PcvModule_CpuBus, 1020000000);
 // pcvExit();
-#if defined(SWITCH_ROMFS)
 	romfsExit();
-#endif
 	socketExit();
 #endif
 #ifdef N3DS

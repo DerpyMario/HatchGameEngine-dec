@@ -304,6 +304,56 @@ jobs:
           path: build/*.nro
           if-no-files-found: error
 
+  switch2:
+    # Experimental, like homebrew on the Switch 2 itself. ounce-devkit adds the
+    # Switch 2 to devkitPro: libounce, a libnx-compatible library for it, and
+    # OunceVK, Mesa's Vulkan and OpenGL for its GPU. Its packages come from the
+    # [ounce] pacman repository; devkitPro's toolchain and Switch portlibs, SDL2
+    # among them, are used as they are. What this makes runs under kaiHEN.
+    name: Nintendo Switch 2 (experimental)
+    runs-on: ubuntu-22.04
+    container: devkitpro/devkita64:latest
+
+    env:
+      OUNCE_REPO: https://pkg.ouncebrew.org
+      # The repository's signing key. lsign-key fails if the key downloaded
+      # is not this one, so nothing signed with another key is installed.
+      OUNCE_KEY: DFEAE7FA965D1E6C0D41D4D75DB9FDBFA4A4DE29
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # What ounce-devkit's install.sh does. The devkit is built with the
+      # devkitA64 devkitPro serves now, which can be newer than the image's.
+      - name: Install ounce-devkit
+        run: |
+          curl -fsSL -o /tmp/ounce.gpg "${OUNCE_REPO}/ounce.gpg"
+          dkp-pacman-key --add /tmp/ounce.gpg
+          dkp-pacman-key --lsign-key "${OUNCE_KEY}"
+          printf '\n[ounce]\nServer = %s\n' "${OUNCE_REPO}" >> /opt/devkitpro/pacman/etc/pacman.conf
+          dkp-pacman -Sy --noconfirm devkitA64
+          dkp-pacman -S --needed --noconfirm libounce ouncevk libkaihen
+          dkp-pacman -Q libounce ouncevk libkaihen
+
+      # The toolchain file is libounce's. It keeps CMake's name for the system
+      # as NintendoSwitch, so cmake/Platforms/NintendoSwitch.cmake is used, and
+      # adds __SWITCH2__ and the Switch 2's portlibs.
+      - name: Configure
+        run: >
+          cmake -B "${GITHUB_WORKSPACE}/build"
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/libounce/cmake/Switch2.cmake
+          -S "${GITHUB_WORKSPACE}"
+
+      - name: Build
+        run: cmake --build "${GITHUB_WORKSPACE}/build" --config Release --parallel 4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-switch2
+          path: build/*.nro
+          if-no-files-found: error
+
   n3ds:
     # devkitPro packages SDL 1.2 for the 3DS but not SDL2, whose own 3DS port
     # the engine runs on, so that is built first, with the same toolchain, into
@@ -359,6 +409,97 @@ jobs:
           path: |
             package/HatchGameEngine.3dsx
             package/HatchGameEngine.elf
+          if-no-files-found: error
+
+  ps4:
+    # Homebrew for a PS4 that can run it, built with the OpenOrbis PS4
+    # toolchain, which is open source and has no part of Sony's SDK in it. Its
+    # release carries the C and C++ libraries, the system library stubs, SDL2,
+    # and the tools that turn the program into eboot.bin and make packages;
+    # clang and lld are Ubuntu's.
+    name: PlayStation 4
+    runs-on: ubuntu-24.04
+
+    env:
+      OPENORBIS_URL: https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+      OPENORBIS_SHA256: 3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake clang-18 lld-18 llvm-18
+
+      - name: Fetch the OpenOrbis toolchain
+        run: |
+          curl -fsSL -o /tmp/openorbis.tar.gz "${OPENORBIS_URL}"
+          echo "${OPENORBIS_SHA256}  /tmp/openorbis.tar.gz" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/openorbis"
+          tar xzf /tmp/openorbis.tar.gz -C "${RUNNER_TEMP}/openorbis"
+          echo "OO_PS4_TOOLCHAIN=${RUNNER_TEMP}/openorbis/OpenOrbis/PS4Toolchain" >> "${GITHUB_ENV}"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchains/PS4.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      # The runtime folder: eboot.bin, the modules and the icon a package
+      # needs. --export-ps4 makes a game's package project from it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-ps4
+          path: build/HatchGameEngine-PS4
+          if-no-files-found: error
+
+  ps5:
+    # Homebrew for a PS5 that can run it, built with ps5-payload-sdk, which is
+    # open source and has no part of Sony's SDK in it. The release of its
+    # package repository carries the SDK and its libraries prebuilt, SDL2
+    # among them; clang and lld are Ubuntu's.
+    name: PlayStation 5
+    runs-on: ubuntu-24.04
+
+    env:
+      PS5_SDK_URL: https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.41.1/ps5-payload-dev.tar.gz
+      PS5_SDK_SHA256: e811bc2e4676c5bb7f80a8fe928d2985dce599996a5ca6b54da3e72699287887
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake clang-18 lld-18 llvm-18
+
+      - name: Fetch ps5-payload-sdk
+        run: |
+          curl -fsSL -o /tmp/ps5-payload-dev.tar.gz "${PS5_SDK_URL}"
+          echo "${PS5_SDK_SHA256}  /tmp/ps5-payload-dev.tar.gz" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/ps5"
+          tar xzf /tmp/ps5-payload-dev.tar.gz -C "${RUNNER_TEMP}/ps5"
+          echo "PS5_PAYLOAD_SDK=${RUNNER_TEMP}/ps5/opt/ps5-payload-sdk" >> "${GITHUB_ENV}"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE="${PS5_PAYLOAD_SDK}/toolchain/prospero.cmake" \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      # The runtime folder: eboot.elf and the icon. --export-ps5 makes a
+      # game's folder for the homebrew launcher from it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-ps5
+          path: build/HatchGameEngine-PS5
           if-no-files-found: error
 
   xbox:
@@ -1344,4 +1485,168 @@ jobs:
           path: |
             out/HatchSample.3dsx
             out/HatchSample.cia
+          if-no-files-found: error
+
+  switch-export:
+    # The engine exports a whole game for the Switch and the Switch 2 by
+    # packing it into the RomFS of the .nro built for each. This does that
+    # with the sample game, and checks what comes out with a reader that
+    # shares no code with the engine.
+    name: Export the sample game for the Switch and the Switch 2
+    runs-on: ubuntu-24.04
+    needs: [switch, switch2]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake xvfb \
+            libglew-dev libgl1-mesa-dev libsdl2-dev libpng-dev
+
+      - name: Build the engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSE_OPEN_ASSET_IMPORT_LIBRARY=OFF
+          cmake --build build --parallel "$(nproc)"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HatchGameEngine-switch
+          path: runtime/switch
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HatchGameEngine-switch2
+          path: runtime/switch2
+
+      # The Switch keeps the engine's icon; the Switch 2 is given one, which
+      # has to be made into a 256x256 JPEG.
+      - name: Export the sample game
+        run: |
+          mkdir -p out
+          export LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
+          xvfb-run -a ./build/HatchGameEngine-Release \
+            --project-dir meta/3ds/sample \
+            --export-switch "${GITHUB_WORKSPACE}/out/HatchSample-Switch.nro" \
+            --switch-runtime "${GITHUB_WORKSPACE}/runtime/switch/HatchGameEngine.nro"
+          xvfb-run -a ./build/HatchGameEngine-Release \
+            --project-dir meta/3ds/sample \
+            --export-switch "${GITHUB_WORKSPACE}/out/HatchSample-Switch2.nro" \
+            --switch-runtime "${GITHUB_WORKSPACE}/runtime/switch2/HatchGameEngine.nro" \
+            --switch-icon "${GITHUB_WORKSPACE}/meta/playstation/icon0.png"
+
+      # Reads the NRO header, the asset section, the NACP and the RomFS,
+      # unpacks Data.hatch, and compares every entry with the project's
+      # Resources folder. The program has to be the runtime's, untouched.
+      - name: Check the exports against the project they were made from
+        run: |
+          python3 tools/verify-console-export.py switch out/HatchSample-Switch.nro \
+            meta/3ds/sample/Resources runtime/switch/HatchGameEngine.nro
+          python3 tools/verify-console-export.py switch out/HatchSample-Switch2.nro \
+            meta/3ds/sample/Resources runtime/switch2/HatchGameEngine.nro
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-switch-sample
+          path: |
+            out/HatchSample-Switch.nro
+            out/HatchSample-Switch2.nro
+          if-no-files-found: error
+
+  playstation-export:
+    # The same for the PS4 and the PS5, which take folders: a package project
+    # for the PS4, which OpenOrbis's PkgTool.Core then makes into a .pkg, and
+    # a folder for the PS5's homebrew launcher.
+    name: Export the sample game for the PS4 and the PS5
+    runs-on: ubuntu-24.04
+    needs: [ps4, ps5]
+
+    env:
+      OPENORBIS_URL: https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+      OPENORBIS_SHA256: 3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake xvfb \
+            libglew-dev libgl1-mesa-dev libsdl2-dev libpng-dev
+
+      - name: Build the engine
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSE_OPEN_ASSET_IMPORT_LIBRARY=OFF
+          cmake --build build --parallel "$(nproc)"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HatchGameEngine-ps4
+          path: runtime/ps4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HatchGameEngine-ps5
+          path: runtime/ps5
+
+      # The PS5 is given an icon, as a JPEG, which becomes a 512x512 PNG.
+      - name: Export the sample game
+        run: |
+          mkdir -p out
+          export LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
+          xvfb-run -a ./build/HatchGameEngine-Release \
+            --project-dir meta/3ds/sample \
+            --export-ps4 "${GITHUB_WORKSPACE}/out/ps4" \
+            --ps4-runtime "${GITHUB_WORKSPACE}/runtime/ps4"
+          xvfb-run -a ./build/HatchGameEngine-Release \
+            --project-dir meta/3ds/sample \
+            --export-ps5 "${GITHUB_WORKSPACE}/out/HatchSample" \
+            --ps5-runtime "${GITHUB_WORKSPACE}/runtime/ps5" \
+            --ps5-icon "${GITHUB_WORKSPACE}/meta/nx/icon.jpg"
+
+      - name: Check the exports against the project they were made from
+        run: |
+          python3 tools/verify-console-export.py ps4 out/ps4 \
+            meta/3ds/sample/Resources runtime/ps4
+          python3 tools/verify-console-export.py ps5 out/HatchSample \
+            meta/3ds/sample/Resources runtime/ps5
+
+      # PkgTool.Core is a .NET program from before OpenSSL 3, so it is run on
+      # Ubuntu 20.04, which still has OpenSSL 1.1. pkg_validate then checks
+      # every digest and signature in the package it made.
+      - name: Make the PS4 package
+        run: |
+          curl -fsSL -o /tmp/openorbis.tar.gz "${OPENORBIS_URL}"
+          echo "${OPENORBIS_SHA256}  /tmp/openorbis.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/openorbis out/ps4-pkg
+          tar xzf /tmp/openorbis.tar.gz -C /tmp/openorbis
+          docker run --rm \
+            -v /tmp/openorbis/OpenOrbis/PS4Toolchain:/oo:ro \
+            -v "${GITHUB_WORKSPACE}/out:/out" \
+            ubuntu:20.04 sh -c '
+              set -e
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libssl1.1 > /dev/null
+              export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+              cd /out/ps4
+              /oo/bin/linux/PkgTool.Core pkg_build pkg.gp4 /out/ps4-pkg
+              /oo/bin/linux/PkgTool.Core pkg_validate /out/ps4-pkg/*.pkg > /out/validate.txt
+              chmod -R a+rwX /out'
+          cat out/validate.txt
+          # Every line a check, and every check passed.
+          if ! grep -q "^\[OK\]" out/validate.txt || grep -qv "^\[OK\]" out/validate.txt; then
+            echo "the package did not validate"
+            exit 1
+          fi
+          ls -l out/ps4-pkg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-playstation-sample
+          path: |
+            out/ps4-pkg/*.pkg
+            out/HatchSample
           if-no-files-found: error

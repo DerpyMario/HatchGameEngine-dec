@@ -184,6 +184,16 @@ public:
 	static std::string Nintendo3DSExportPath;
 	static std::string Nintendo3DSRuntimePath;
 	static std::string Nintendo3DSIconPath;
+	static std::string SwitchExportPath;
+	static std::string SwitchRuntimePath;
+	static std::string SwitchIconPath;
+	static std::string PS4ExportPath;
+	static std::string PS4RuntimePath;
+	static std::string PS4IconPath;
+	static std::string PS4TitleID;
+	static std::string PS5ExportPath;
+	static std::string PS5RuntimePath;
+	static std::string PS5IconPath;
 	static std::string ConvertModelFrom;
 	static std::string ConvertModelTo;
 
