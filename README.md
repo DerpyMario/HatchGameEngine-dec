@@ -331,6 +331,7 @@ as a scene file inside a `Resources` folder, the way the engine has always been
 started from a file manager.
 
 ## Documentation
+The documentation is available at https://hatchgameengine.github.io/docs/. If you would like to contribute to it, check out the [docs](docs/) folder.
 
 ## Builds
 

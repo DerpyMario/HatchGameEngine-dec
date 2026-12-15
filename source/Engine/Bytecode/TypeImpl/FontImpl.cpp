@@ -171,19 +171,11 @@ VMValue FontImpl::VM_Initializer(int argCount, VMValue* args, Uint32 threadID) {
 	std::vector<bool> closeStream;
 
 #define FREE_STREAM_LIST \
-	for (size_t i = 0; i < streamList.size(); i++) { \
-		if (closeStream[i]) { \
-			streamList[i]->Close(); \
+	for (size_t s = 0; s < streamList.size(); s++) { \
+		if (closeStream[s]) { \
+			streamList[s]->Close(); \
 		} \
 	}
-
-// Built without exceptions, the Xbox never reaches a handler, and cannot parse
-// a bare rethrow either; see XboxCompat.h.
-#ifdef XBOX
-#define RETHROW_STREAM_ERROR
-#else
-#define RETHROW_STREAM_ERROR throw
-#endif
 
 #define GET_STREAM(value) \
 	try { \
@@ -193,7 +185,7 @@ VMValue FontImpl::VM_Initializer(int argCount, VMValue* args, Uint32 threadID) {
 		closeStream.push_back(close); \
 	} catch (const std::runtime_error& error) { \
 		FREE_STREAM_LIST \
-		RETHROW_STREAM_ERROR; \
+		throw error; \
 	}
 
 	// No argument was passed, so this constructs the Font using the default font.
