@@ -9,6 +9,7 @@
 // It is the same as SDL2's own src/main/winrt/SDL_winrt_main_NonXAML.cpp.
 
 #include <SDL_main.h>
+#undef main
 #include <wrl.h>
 
 // The attribute sets the threading model; the warning it brings is not one.
