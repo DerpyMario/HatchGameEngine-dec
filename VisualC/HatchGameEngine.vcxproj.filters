@@ -552,6 +552,9 @@
     <ClCompile Include="..\source\Engine\Platforms\3DS\System.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\Engine\Platforms\UWP\Entry.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Exceptions.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

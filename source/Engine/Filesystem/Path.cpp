@@ -11,8 +11,10 @@
 
 #if WIN32
 #include <direct.h>
-#include <shlobj.h>
 #include <windows.h>
+#ifndef UWP
+#include <shlobj.h>
+#endif
 #elif XBOX
 #include <direct.h>
 #else
@@ -128,7 +130,17 @@ std::string Path::Concat(std::string pathA, std::string pathB) {
 }
 
 bool Path::GetCurrentWorkingDirectory(char* out, size_t sz) {
-#if WIN32 || XBOX
+#if defined(UWP)
+	// A UWP app has no working directory; what it starts with is where it was
+	// installed, which is where its game is.
+	char* basePath = SDL_GetBasePath();
+	if (basePath == nullptr) {
+		return false;
+	}
+	StringUtils::Copy(out, basePath, sz);
+	SDL_free(basePath);
+	return true;
+#elif WIN32 || XBOX
 	return _getcwd(out, sz) != NULL;
 #else
 	return getcwd(out, sz) != NULL;
@@ -531,6 +543,10 @@ std::string Path::GetBaseConfigPath() {
 #elif defined(EMSCRIPTEN)
 	// Settings have to outlive the tab too; see GetPrefPath.
 	return GetFallbackLocalPath("config");
+#elif defined(UWP)
+	// A UWP app can only write in its own data folder, which is what SDL
+	// gives as the preferences path there.
+	return GetFallbackLocalPath("config");
 #elif WIN32
 	std::string gamePath = GetGameNamePath();
 	if (gamePath == "") {
@@ -629,6 +645,8 @@ std::string Path::GetPicturesPath() {
 	}
 
 	return Concat(workingDir, PICTURES_DIR_NAME);
+#elif defined(UWP)
+	return GetFallbackLocalPath(PICTURES_DIR_NAME);
 #elif WIN32
 	const char* gameName = Application::GetGameIdentifier();
 	if (gameName == nullptr) {

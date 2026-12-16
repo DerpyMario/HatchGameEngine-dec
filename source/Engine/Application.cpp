@@ -238,6 +238,14 @@ double LastTick;
 int KeyBinds[(int)KeyBind::Max];
 
 void Application::Init(int argc, char* args[]) {
+#ifdef UWP
+	// The same UWP build runs on an Xbox and on Windows; which one it is only
+	// comes out when it runs.
+	if (SDL_WinRTGetDeviceFamily() == SDL_WINRT_DEVICEFAMILY_XBOX) {
+		Application::Platform = Platforms::Xbox;
+	}
+#endif
+
 #ifdef MSYS
 	AllocConsole();
 	freopen_s((FILE**)stdin, "CONIN$", "w", stdin);
@@ -722,7 +730,11 @@ void Application::LogSystemInfo() {
 #endif
 		break;
 	case Platforms::Xbox:
+#ifdef UWP
+		platform = "Xbox (UWP, Developer Mode)";
+#else
 		platform = "Xbox";
+#endif
 		break;
 	case Platforms::Android:
 		platform = "Android";
@@ -797,6 +809,10 @@ void Application::CreateWindow() {
 		Application::Platform == Platforms::PlayStation) {
 		Application::WindowFullscreen = true;
 	}
+#ifdef UWP
+	// So does an Xbox, and a UWP app is one window either way.
+	Application::WindowFullscreen = true;
+#endif
 	Application::Settings->GetBool("display", "borderless", &Application::WindowBorderless);
 
 	if (Application::GetWindowFullscreen() != Application::WindowFullscreen) {

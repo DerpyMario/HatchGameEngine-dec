@@ -343,6 +343,7 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClCompile Include="..\source\Engine\Exporters\SegaVDPConverter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\SwitchExporter.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\3DS\System.cpp" />
+    <ClCompile Include="..\source\Engine\Platforms\UWP\Entry.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Exceptions.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Filesystem.cpp" />
     <ClCompile Include="..\source\Engine\ResourceTypes\SceneFormats\Scene3DFormat.cpp" />

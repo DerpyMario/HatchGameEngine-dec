@@ -68,7 +68,10 @@ bool Directory::Create(const char* path) {
 // Resource paths are all resolved relative to the working directory, so opening
 // a different project from the editor means moving into its folder.
 bool Directory::SetCurrentWorkingDirectory(const char* path) {
-#if WIN32 || XBOX
+#if defined(UWP)
+	// A UWP app has no working directory to move.
+	return false;
+#elif WIN32 || XBOX
 	return _chdir(path) == 0;
 #else
 	return chdir(path) == 0;
