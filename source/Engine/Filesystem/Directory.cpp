@@ -6,6 +6,26 @@
 #if WIN32 || XBOX
 #include <direct.h>
 #include <windows.h>
+#ifdef UNICODE
+static std::wstring Utf8ToWide(const char* str) {
+	int len = MultiByteToWideChar(CP_UTF8, 0, str, -1, NULL, 0);
+	if (len <= 0) {
+		return std::wstring();
+	}
+	std::wstring result(len - 1, L'\0');
+	MultiByteToWideChar(CP_UTF8, 0, str, -1, &result[0], len);
+	return result;
+}
+static std::string WideToUtf8(const WCHAR* str) {
+	int len = WideCharToMultiByte(CP_UTF8, 0, str, -1, NULL, 0, NULL, NULL);
+	if (len <= 0) {
+		return std::string();
+	}
+	std::string result(len - 1, '\0');
+	WideCharToMultiByte(CP_UTF8, 0, str, -1, &result[0], len, NULL, NULL);
+	return result;
+}
+#endif
 #else
 #include <dirent.h>
 #include <sys/stat.h>
@@ -68,7 +88,10 @@ bool Directory::Create(const char* path) {
 // Resource paths are all resolved relative to the working directory, so opening
 // a different project from the editor means moving into its folder.
 bool Directory::SetCurrentWorkingDirectory(const char* path) {
-#if WIN32 || XBOX
+#if defined(UWP)
+	// A UWP app has no working directory to move.
+	return false;
+#elif WIN32 || XBOX
 	return _chdir(path) == 0;
 #else
 	return chdir(path) == 0;
@@ -119,7 +142,12 @@ void Directory::GetFiles(std::vector<std::filesystem::path>* files,
 	snprintf(winPath, MAX_PATH_LENGTH, "%s%s*", path, path[strlen(path) - 1] == '/' ? "" : "/");
 
 	WIN32_FIND_DATA data;
+#ifdef UNICODE
+	std::wstring wWinPath = Utf8ToWide(winPath);
+	HANDLE hFind = FindFirstFile(wWinPath.c_str(), &data);
+#else
 	HANDLE hFind = FindFirstFile(winPath, &data);
+#endif
 	if (hFind != INVALID_HANDLE_VALUE) {
 		do {
 			if (data.cFileName[0] == '.' && data.cFileName[1] == 0) {
@@ -130,6 +158,12 @@ void Directory::GetFiles(std::vector<std::filesystem::path>* files,
 				continue;
 			}
 
+#ifdef UNICODE
+			std::string entryName = WideToUtf8(data.cFileName);
+#else
+			std::string entryName = std::string(data.cFileName);
+#endif
+
 			bool isDirectory = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 			bool isValidPath = false;
 
@@ -139,20 +173,18 @@ void Directory::GetFiles(std::vector<std::filesystem::path>* files,
 						sizeof fullpath,
 						"%s/%s",
 						path,
-						data.cFileName);
+						entryName.c_str());
 					Directory::GetFiles(files, fullpath, searchPattern, true);
 				}
 				else if (options.ListDirs) {
 					isValidPath = true;
 				}
 			}
-			else if (StringUtils::WildcardMatch(data.cFileName, searchPattern)) {
+			else if (StringUtils::WildcardMatch(entryName.c_str(), searchPattern)) {
 				isValidPath = true;
 			}
 
 			if (isValidPath) {
-				std::string entryName = std::string(data.cFileName);
-
 				std::filesystem::path pathFs =
 					std::filesystem::path(std::string(path));
 				std::filesystem::path entryFs = std::filesystem::path(entryName);
@@ -246,7 +278,12 @@ void Directory::GetDirectories(std::vector<std::filesystem::path>* files,
 	snprintf(winPath, MAX_PATH_LENGTH, "%s%s*", path, path[strlen(path) - 1] == '/' ? "" : "/");
 
 	WIN32_FIND_DATA data;
+#ifdef UNICODE
+	std::wstring wWinPath = Utf8ToWide(winPath);
+	HANDLE hFind = FindFirstFile(wWinPath.c_str(), &data);
+#else
 	HANDLE hFind = FindFirstFile(winPath, &data);
+#endif
 
 	char fullpath[MAX_PATH_LENGTH];
 	if (hFind != INVALID_HANDLE_VALUE) {
@@ -260,9 +297,12 @@ void Directory::GetDirectories(std::vector<std::filesystem::path>* files,
 			}
 
 			if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-				if (StringUtils::WildcardMatch(data.cFileName, searchPattern)) {
-					std::string entryName = std::string(data.cFileName);
-
+#ifdef UNICODE
+				std::string entryName = WideToUtf8(data.cFileName);
+#else
+				std::string entryName = std::string(data.cFileName);
+#endif
+				if (StringUtils::WildcardMatch(entryName.c_str(), searchPattern)) {
 					std::filesystem::path pathFs =
 						std::filesystem::path(std::string(path));
 					std::filesystem::path entryFs =
@@ -281,7 +321,7 @@ void Directory::GetDirectories(std::vector<std::filesystem::path>* files,
 						sizeof fullpath,
 						"%s/%s",
 						path,
-						data.cFileName);
+						entryName.c_str());
 					Directory::GetFiles(files, fullpath, searchPattern, true);
 				}
 			}

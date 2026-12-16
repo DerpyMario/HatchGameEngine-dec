@@ -104,7 +104,7 @@ char* Stream::ReadLine() {
 	char* data = (char*)Memory::TrackedMalloc("Stream::ReadLine", size + 1);
 
 	if (size > 0) {
-		Skip(-size);
+		Skip(-(Sint64)size);
 		ReadBytes(data, size);
 	}
 
@@ -122,7 +122,7 @@ char* Stream::ReadString() {
 	char* data = (char*)Memory::TrackedMalloc("Stream::ReadString", size + 1);
 
 	if (size > 0) {
-		Skip(-size);
+		Skip(-(Sint64)size);
 		ReadBytes(data, size);
 	}
 
@@ -148,7 +148,7 @@ Uint16* Stream::ReadUnicodeString() {
 	}
 	else {
 		data = (Uint16*)Memory::TrackedMalloc("Stream::ReadUnicodeString", size);
-		Skip(-size);
+		Skip(-(Sint64)size);
 		ReadBytes(data, size);
 	}
 

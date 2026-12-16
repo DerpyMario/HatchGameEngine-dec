@@ -194,6 +194,9 @@ public:
 	static std::string PS5ExportPath;
 	static std::string PS5RuntimePath;
 	static std::string PS5IconPath;
+	static std::string XboxSeriesExportPath;
+	static std::string XboxSeriesRuntimePath;
+	static std::string XboxSeriesIconPath;
 	static std::string ConvertModelFrom;
 	static std::string ConvertModelTo;
 

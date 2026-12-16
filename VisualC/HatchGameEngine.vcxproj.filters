@@ -549,7 +549,13 @@
     <ClCompile Include="..\source\Engine\Exporters\SwitchExporter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\source\Engine\Exporters\XboxSeriesExporter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\source\Engine\Platforms\3DS\System.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\source\Engine\Platforms\UWP\Entry.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Exceptions.cpp">
@@ -771,6 +777,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\source\Engine\Exporters\SwitchExporter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\source\Engine\Exporters\XboxSeriesExporter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\source\Engine\Includes\WebStorage.h">

@@ -24,6 +24,7 @@
 #include <Engine/Exporters/PS4Exporter.h>
 #include <Engine/Exporters/PS5Exporter.h>
 #include <Engine/Exporters/SwitchExporter.h>
+#include <Engine/Exporters/XboxSeriesExporter.h>
 #include <Engine/UI/Hierarchy.h>
 #include <Engine/UI/Inspector.h>
 #include <Engine/UI/Selection.h>
@@ -124,6 +125,9 @@ static char PS4TitleID[16] = "";
 static char PS5ExportPath[512] = "GamePS5";
 static char PS5RuntimePath[512] = "HatchGameEngine-PS5";
 static char PS5IconPath[512] = "";
+static char XboxSeriesExportPath[512] = "GameXbox";
+static char XboxSeriesRuntimePath[512] = "HatchGameEngine-XboxSeries";
+static char XboxSeriesIconPath[512] = "";
 static bool Initialized = false;
 
 // Project browser.
@@ -1264,6 +1268,29 @@ void Studio::DrawScenesTab(float x, float y, float w, float h, bool split) {
             UICore::Text("ps5-payload-websrv: copy it into /data/homebrew or", UI_COL_TEXT_FAINT);
             UICore::Text("a homebrew folder on a USB drive. For homebrew-", UI_COL_TEXT_FAINT);
             UICore::Text("enabled consoles only.", UI_COL_TEXT_FAINT);
+        }
+
+        UICore::Separator();
+        UICore::Heading("Export For Xbox Series X|S (Developer Mode)");
+
+        if (!ResourceManager::DataFolderPath[0] && !ResourceManager::DataFilePath[0])
+            UICore::Text("Open a project to export it.", UI_COL_TEXT_FAINT);
+        else {
+            UICore::TextField("Folder", XboxSeriesExportPath, sizeof(XboxSeriesExportPath));
+            UICore::TextField("Xbox engine folder", XboxSeriesRuntimePath, sizeof(XboxSeriesRuntimePath));
+            UICore::TextField("Icon (PNG)", XboxSeriesIconPath, sizeof(XboxSeriesIconPath));
+
+            if (UICore::Button("Xbox Series X|S (UWP package folder)")) {
+                ConsoleExportResult exported =
+                    XboxSeriesExporter::Export(XboxSeriesExportPath, XboxSeriesRuntimePath, XboxSeriesIconPath);
+
+                Studio::SetStatus("%s", exported.Message);
+                Log::Print(exported.Success ? Log::LOG_INFO : Log::LOG_ERROR, "%s", exported.Message);
+            }
+
+            UICore::Text("Writes the contents of a UWP package: makeappx", UI_COL_TEXT_FAINT);
+            UICore::Text("packs it and signtool signs it, and Developer", UI_COL_TEXT_FAINT);
+            UICore::Text("Mode's Device Portal installs it on the Xbox.", UI_COL_TEXT_FAINT);
         }
 
         UICore::Separator();

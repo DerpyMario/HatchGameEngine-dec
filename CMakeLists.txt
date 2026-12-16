@@ -62,7 +62,7 @@ else()
 endif()
 
 # linenoise drives a terminal, which the consoles and the browser do not have.
-if(NOT NINTENDO_SWITCH AND NOT NINTENDO_3DS AND NOT NXDK AND NOT EMSCRIPTEN AND NOT PS4 AND NOT PS5)
+if(NOT NINTENDO_SWITCH AND NOT NINTENDO_3DS AND NOT NXDK AND NOT EMSCRIPTEN AND NOT PS4 AND NOT PS5 AND NOT WINDOWS_STORE)
   option(ENABLE_USING_LINENOISE "Use linenoise-ng for the script debugger command line interface" ON)
   if (ENABLE_USING_LINENOISE)
     list(APPEND LIBRARY_SOURCES

@@ -53,7 +53,7 @@ size_t Log::MaxHistory = 1024;
 static std::vector<std::string> HistoryText;
 static std::vector<int> HistorySeverity;
 
-#if WIN32 || LINUX
+#if (WIN32 && !defined(UWP)) || LINUX
 #define USING_COLOR_CODES 1
 #endif
 
@@ -224,7 +224,7 @@ void Log::Print(int sev, const char* format, ...) {
 	}
 #endif
 
-#if defined(WIN32)
+#if defined(WIN32) && !defined(UWP)
 	switch (sev) {
 	case LOG_VERBOSE:
 		ColorCode = 0xD;
@@ -306,7 +306,7 @@ void Log::Print(int sev, const char* format, ...) {
 		fprintf(File, "%s", severityText);
 	}
 
-#if WIN32
+#if WIN32 && !defined(UWP)
 	WORD wColor = (csbi.wAttributes & 0xF0) | 0x07;
 	SetConsoleTextAttribute(hStdOut, wColor);
 #elif USING_COLOR_CODES

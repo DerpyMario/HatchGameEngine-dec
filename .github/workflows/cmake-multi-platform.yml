@@ -6,9 +6,15 @@ name: Build application
 # nothing installed on it.
 on:
   workflow_dispatch:
+    inputs:
+      job:
+        description: "Run only this job (its id, such as xbox-series); empty runs them all"
+        required: false
+        default: ""
 
 jobs:
   linux:
+    if: ${{ inputs.job == '' || inputs.job == 'linux' }}
     name: Linux (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
 
@@ -97,6 +103,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    if: ${{ inputs.job == '' || inputs.job == 'macos' }}
     name: macOS (universal)
     # Whichever macOS GitHub currently calls its latest. It runs on Apple
     # silicon; the Intel half of the universal binary is cross-compiled by
@@ -198,6 +205,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: ${{ inputs.job == '' || inputs.job == 'windows' }}
     name: Windows (${{ matrix.arch }})
     runs-on: windows-2022
 
@@ -278,7 +286,93 @@ jobs:
           path: dist/HatchGameEngine.exe
           if-no-files-found: error
 
+  xbox-series:
+    if: ${{ inputs.job == '' || inputs.job == 'xbox-series' || inputs.job == 'xbox-series-export' }}
+    # Xbox Series X|S, and Xbox One, in Developer Mode: the engine as a UWP app,
+    # built with Visual Studio and the Windows SDK. Native console builds need
+    # the GDK with Xbox Extensions, which only licensed partners get under NDA;
+    # Developer Mode is how anyone runs their own code on a retail console.
+    # SDL2 is built for UWP first, and draws through Direct3D 11.
+    name: Xbox Series X|S (UWP, Developer Mode)
+    runs-on: windows-2022
+
+    env:
+      SDL2_VERSION: "2.30.11"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build SDL2 for UWP
+        shell: pwsh
+        run: |
+          curl.exe -fsSLo SDL2.zip "https://github.com/libsdl-org/SDL/releases/download/release-${env:SDL2_VERSION}/SDL2-${env:SDL2_VERSION}.zip"
+          tar -xf SDL2.zip
+          cmake -S "SDL2-${env:SDL2_VERSION}" -B sdl2-build -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_SYSTEM_NAME=WindowsStore" "-DCMAKE_SYSTEM_VERSION=10.0" `
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF `
+            -DCMAKE_INSTALL_PREFIX="${env:GITHUB_WORKSPACE}/sdl2-uwp"
+          cmake --build sdl2-build --config Release --parallel --target install
+
+      # A package has to be signed to be installed, even in Developer Mode.
+      # This is a throwaway certificate made for the run; its .cer goes in
+      # the artifact, for a PC that has to trust it. The password protects
+      # nothing worth protecting.
+      - name: Make a signing certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=HatchGameEngine" `
+            -KeyUsage DigitalSignature -FriendlyName "Hatch Game Engine (test)" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $password = ConvertTo-SecureString -String "hatch" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "${env:GITHUB_WORKSPACE}\HatchGameEngine.pfx" -Password $password
+          Export-Certificate -Cert $cert -FilePath "${env:GITHUB_WORKSPACE}\HatchGameEngine.cer"
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_SYSTEM_NAME=WindowsStore" "-DCMAKE_SYSTEM_VERSION=10.0" `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_PREFIX_PATH="${env:GITHUB_WORKSPACE}/sdl2-uwp" `
+            -DUWP_CERTIFICATE="${env:GITHUB_WORKSPACE}/HatchGameEngine.pfx"
+
+      - name: Build and package
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel -- `
+            /p:PackageCertificatePassword=hatch `
+            /p:GenerateAppxPackageOnBuild=true `
+            /p:AppxBundle=Never `
+            /p:UapAppxPackageBuildMode=SideloadOnly `
+            /p:AppxPackageDir="${env:GITHUB_WORKSPACE}\packages\\"
+
+      - name: Collect the package
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse packages | Select-Object FullName, Length | Format-Table -AutoSize
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $package = Get-ChildItem -Recurse packages -Include *.msix, *.appx |
+            Where-Object { $_.FullName -notmatch "Dependencies" } | Select-Object -First 1
+          if (-not $package) { throw "no package was made" }
+          Copy-Item $package.FullName dist/
+          $dependencies = Get-ChildItem -Recurse packages -Include *.appx, *.msix |
+            Where-Object { $_.FullName -match "Dependencies\\x64" }
+          if ($dependencies) {
+            New-Item -ItemType Directory -Force -Path dist/Dependencies | Out-Null
+            $dependencies | Copy-Item -Destination dist/Dependencies/
+          }
+          Copy-Item HatchGameEngine.cer dist/
+          Get-ChildItem -Recurse dist | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-xbox-series
+          path: dist
+          if-no-files-found: error
+
   switch:
+    if: ${{ inputs.job == '' || inputs.job == 'switch' }}
     name: Nintendo Switch
     runs-on: ubuntu-22.04
     container: devkitpro/devkita64:latest
@@ -305,6 +399,7 @@ jobs:
           if-no-files-found: error
 
   switch2:
+    if: ${{ inputs.job == '' || inputs.job == 'switch2' }}
     # Experimental, like homebrew on the Switch 2 itself. ounce-devkit adds the
     # Switch 2 to devkitPro: libounce, a libnx-compatible library for it, and
     # OunceVK, Mesa's Vulkan and OpenGL for its GPU. Its packages come from the
@@ -374,6 +469,7 @@ jobs:
           if-no-files-found: error
 
   n3ds:
+    if: ${{ inputs.job == '' || inputs.job == 'n3ds' }}
     # devkitPro packages SDL 1.2 for the 3DS but not SDL2, whose own 3DS port
     # the engine runs on, so that is built first, with the same toolchain, into
     # devkitPro's portlibs where CMake will look for it.
@@ -431,6 +527,7 @@ jobs:
           if-no-files-found: error
 
   ps4:
+    if: ${{ inputs.job == '' || inputs.job == 'ps4' }}
     # Homebrew for a PS4 that can run it, built with the OpenOrbis PS4
     # toolchain, which is open source and has no part of Sony's SDK in it. Its
     # release carries the C and C++ libraries, the system library stubs, SDL2,
@@ -477,6 +574,7 @@ jobs:
           if-no-files-found: error
 
   ps5:
+    if: ${{ inputs.job == '' || inputs.job == 'ps5' }}
     # Homebrew for a PS5 that can run it, built with ps5-payload-sdk, which is
     # open source and has no part of Sony's SDK in it. The release of its
     # package repository carries the SDK and its libraries prebuilt, SDL2
@@ -522,6 +620,7 @@ jobs:
           if-no-files-found: error
 
   xbox:
+    if: ${{ inputs.job == '' || inputs.job == 'xbox' }}
     # 24.04 rather than the 22.04 the other Linux jobs use: nxdk tests itself
     # against the clang of the current Ubuntu, and 22.04's clang 14 is behind
     # what it expects.
@@ -596,6 +695,7 @@ jobs:
           if-no-files-found: error
 
   web:
+    if: ${{ inputs.job == '' || inputs.job == 'web' }}
     name: WebAssembly (WebGL)
     runs-on: ubuntu-24.04
 
@@ -663,6 +763,7 @@ jobs:
           if-no-files-found: error
 
   megadrive:
+    if: ${{ inputs.job == '' || inputs.job == 'megadrive' }}
     # Not a build of the engine -- it does not run on a Mega Drive and cannot be
     # made to. This checks the other direction: that the exporter still turns a
     # scene into a project SGDK compiles into a ROM that boots.
@@ -787,6 +888,7 @@ jobs:
           if-no-files-found: error
 
   megacd:
+    if: ${{ inputs.job == '' || inputs.job == 'megacd' }}
     # Not a build of the engine either. The Mega CD adds a second 68000, half a
     # megabyte of RAM and a disc drive to a Mega Drive, which still leaves it
     # about twenty megabytes short. This checks the export: that a scene turns
@@ -885,6 +987,7 @@ jobs:
           if-no-files-found: error
 
   sega32x:
+    if: ${{ inputs.job == '' || inputs.job == 'sega32x' }}
     # Not a build of the engine: the 32X's SH-2s have 256 KB between them. This
     # checks the export -- that a scene turns into a project which builds into a
     # ROM the console would boot.
@@ -1015,6 +1118,7 @@ jobs:
           if-no-files-found: error
 
   gamegear:
+    if: ${{ inputs.job == '' || inputs.job == 'gamegear' }}
     # Not a build of the engine: a Z80 with 8 KB of work RAM. This checks the
     # export -- that a scene turns into a project SDCC builds into a cartridge.
     name: Game Gear (export)
@@ -1108,6 +1212,7 @@ jobs:
           if-no-files-found: error
 
   saturn:
+    if: ${{ inputs.job == '' || inputs.job == 'saturn' }}
     # Not a build of the engine: two SH-2s and no operating system. This checks
     # the export -- that a scene turns into a project which builds into a disc
     # image a Saturn would boot, through both of the machine's video chips.
@@ -1271,6 +1376,7 @@ jobs:
           if-no-files-found: error
 
   dreamcast:
+    if: ${{ inputs.job == '' || inputs.job == 'dreamcast' }}
     # Not a build of the engine either, but for a different reason to the rest:
     # the Dreamcast could very nearly run it, and falls down on 16 MB of RAM
     # against 22 MB of memory pools. So this checks the export -- that a scene
@@ -1422,6 +1528,7 @@ jobs:
           if-no-files-found: error
 
   n3ds-export:
+    if: ${{ inputs.job == '' || inputs.job == 'n3ds-export' }}
     # The 3DS runs the engine, so its export is the whole game rather than a
     # scene: the Linux engine packs the sample project into the .3dsx the job
     # above built, the result is read back and compared with the project file
@@ -1507,6 +1614,7 @@ jobs:
           if-no-files-found: error
 
   switch-export:
+    if: ${{ inputs.job == '' || inputs.job == 'switch-export' }}
     # The engine exports a whole game for the Switch and the Switch 2 by
     # packing it into the RomFS of the .nro built for each. This does that
     # with the sample game, and checks what comes out with a reader that
@@ -1575,6 +1683,7 @@ jobs:
           if-no-files-found: error
 
   playstation-export:
+    if: ${{ inputs.job == '' || inputs.job == 'playstation-export' }}
     # The same for the PS4 and the PS5, which take folders: a package project
     # for the PS4, which OpenOrbis's PkgTool.Core then makes into a .pkg, and
     # a folder for the PS5's homebrew launcher.
@@ -1668,4 +1777,124 @@ jobs:
           path: |
             out/ps4-pkg/*.pkg
             out/HatchSample
+          if-no-files-found: error
+
+  xbox-series-export:
+    if: ${{ inputs.job == '' || inputs.job == 'xbox-series-export' }}
+    name: Export the sample game for Xbox Series X|S
+    runs-on: windows-2022
+    needs: [xbox-series]
+
+    env:
+      SDL2_VERSION: "2.30.11"
+      GLEW_VERSION: "2.2.0"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build SDL2 as a static library
+        shell: pwsh
+        run: |
+          curl.exe -fsSLo SDL2.zip "https://github.com/libsdl-org/SDL/releases/download/release-${env:SDL2_VERSION}/SDL2-${env:SDL2_VERSION}.zip"
+          tar -xf SDL2.zip
+          cmake -S "SDL2-${env:SDL2_VERSION}" -B sdl2-build -A x64 `
+            -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF `
+            -DSDL_FORCE_STATIC_VCRT=ON `
+            -DCMAKE_INSTALL_PREFIX="${env:GITHUB_WORKSPACE}/sdl2"
+          cmake --build sdl2-build --config Release --parallel --target install
+
+      - name: Build GLEW as a static library
+        shell: pwsh
+        run: |
+          curl.exe -fsSLo glew.zip "https://github.com/nigels-com/glew/releases/download/glew-${env:GLEW_VERSION}/glew-${env:GLEW_VERSION}.zip"
+          tar -xf glew.zip
+          cmake -S "glew-${env:GLEW_VERSION}/build/cmake" -B glew-build -A x64 `
+            -DBUILD_UTILS=OFF `
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 `
+            -DCMAKE_C_FLAGS_RELEASE="/MT /O2 /Ob2 /DNDEBUG"
+          cmake --build glew-build --config Release --parallel --target glew_s
+
+          $glew = Get-ChildItem -Path glew-build -Recurse -Filter "libglew*.lib" | Select-Object -First 1
+          if (-not $glew) { throw "GLEW did not produce a static library" }
+
+          "GLEW_LIB=$($glew.FullName)" | Out-File -FilePath ${env:GITHUB_ENV} -Append -Encoding utf8
+          "GLEW_INC=${env:GITHUB_WORKSPACE}/glew-${env:GLEW_VERSION}/include" | Out-File -FilePath ${env:GITHUB_ENV} -Append -Encoding utf8
+
+      - name: Build the engine
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DUSE_SDL2_CONFIG=ON `
+            -DCMAKE_PREFIX_PATH="${env:GITHUB_WORKSPACE}/sdl2" `
+            -DGLEW_LIBRARY="${env:GLEW_LIB}" `
+            -DGLEW_INCLUDE_DIR="${env:GLEW_INC}" `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DUSING_OPENGL=OFF `
+            -DUSE_OPEN_ASSET_IMPORT_LIBRARY=OFF
+          cmake --build build --config Release --parallel
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HatchGameEngine-xbox-series
+          path: runtime/xbox-series-pkg
+
+      - name: Export the sample game
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $msix = Get-ChildItem -Path runtime/xbox-series-pkg -File |
+            Where-Object { $_.Extension -in ".msix", ".appx" } | Select-Object -First 1
+          if (-not $msix) { throw "No .msix/.appx found in HatchGameEngine-xbox-series artifact" }
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($msix.FullName, "${env:GITHUB_WORKSPACE}\runtime\xbox-series")
+
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $env:SDL_VIDEODRIVER = "dummy"
+          $env:SDL_AUDIODRIVER = "dummy"
+          .\build\Release\HatchGameEngine-Release.exe `
+            --project-dir meta/3ds/sample `
+            --export-xbox-series "${env:GITHUB_WORKSPACE}/out/xbox-series" `
+            --xbox-series-runtime "${env:GITHUB_WORKSPACE}/runtime/xbox-series" `
+            --xbox-series-icon "${env:GITHUB_WORKSPACE}/meta/nx/icon.jpg"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the export against the project it was made from
+        shell: pwsh
+        run: |
+          python tools/verify-console-export.py xbox-series out/xbox-series `
+            meta/3ds/sample/Resources runtime/xbox-series
+
+      - name: Pack and sign the MSIX
+        shell: pwsh
+        run: |
+          $sdkBin = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $sdkBin) { throw "makeappx.exe not found" }
+          $binDir = $sdkBin.Directory.FullName
+
+          & "$binDir\makeappx.exe" pack /d "${env:GITHUB_WORKSPACE}\out\xbox-series" /p "${env:GITHUB_WORKSPACE}\out\HatchSample-XboxSeries.msix" /o
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=HatchGameEngine" `
+            -KeyUsage DigitalSignature -FriendlyName "Hatch Sample (test)" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $password = ConvertTo-SecureString -String "hatch" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "${env:GITHUB_WORKSPACE}\HatchSample.pfx" -Password $password
+          Export-Certificate -Cert $cert -FilePath "${env:GITHUB_WORKSPACE}\out\HatchSample.cer"
+
+          & "$binDir\signtool.exe" sign /fd SHA256 /f "${env:GITHUB_WORKSPACE}\HatchSample.pfx" /p hatch "${env:GITHUB_WORKSPACE}\out\HatchSample-XboxSeries.msix"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if (Test-Path "runtime/xbox-series-pkg/Dependencies") {
+            Copy-Item -Recurse "runtime/xbox-series-pkg/Dependencies" "out/Dependencies"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HatchGameEngine-xbox-series-sample
+          path: |
+            out/HatchSample-XboxSeries.msix
+            out/HatchSample.cer
+            out/Dependencies
           if-no-files-found: error

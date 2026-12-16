@@ -367,6 +367,7 @@ one self-contained application for every target:
 | `HatchGameEngine-ps5` | The engine for the PlayStation 5: `eboot.elf` and an icon, for the homebrew launcher |
 | `HatchGameEngine-3ds` | The engine for the Nintendo 3DS: a `.3dsx` for the Homebrew Launcher, and the `.elf` a `.cia` is made from |
 | `HatchGameEngine-xbox` | A `default.xbe` for the original Xbox |
+| `HatchGameEngine-xbox-series` | A signed `.msix` UWP package, its `.cer` certificate, and `Dependencies` for an Xbox Series X\|S (or Xbox One) in Developer Mode |
 | `HatchGameEngine-web` | A page -- `index.html`, `index.js`, `index.wasm` -- to drop on any static host |
 | `HatchGameEngine-megadrive-sample-rom` | A Mega Drive ROM built from the sample scene, proving the exporter still works |
 | `HatchGameEngine-32x-sample-rom` | A 32X ROM built from the same scene |
@@ -377,6 +378,7 @@ one self-contained application for every target:
 | `HatchGameEngine-3ds-sample` | The 3DS sample game exported whole: a `.3dsx` and a `.cia` |
 | `HatchGameEngine-switch-sample` | The same game exported for the Switch and for the Switch 2: two `.nro`s |
 | `HatchGameEngine-playstation-sample` | The same game exported for the PS4, as a `.pkg`, and for the PS5, as a homebrew folder |
+| `HatchGameEngine-xbox-series-sample` | The same game exported for Xbox Series X\|S, packed and signed as a `.msix` |
 
 Each desktop job links SDL2, GLEW and the C++ runtime into the executable, so
 what comes out asks nothing of the machine it lands on beyond what the operating
@@ -791,6 +793,48 @@ The engine's Xbox code is reached with `#if XBOX`, and its build settings are in
 `cmake/Platforms/Xbox.cmake`. nxdk defines `_WIN32` as well, since the console
 is given a subset of the Windows API, so anywhere the two differ the Xbox has to
 be asked about first.
+
+### Xbox Series X|S
+
+Retail Xbox Series X|S and Xbox One consoles in Developer Mode run UWP apps
+built with Visual Studio and the public Windows SDK. (Native Xbox builds need
+the GDK with Xbox Extensions, which Microsoft only gives to licensed partners
+under NDA.)
+
+Build SDL2 for UWP first, then configure the engine with
+`CMAKE_SYSTEM_NAME=WindowsStore`:
+
+```powershell
+cmake -S SDL2 -B sdl2-build -G "Visual Studio 17 2022" -A x64 `
+  -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 `
+  -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST=OFF `
+  -DCMAKE_INSTALL_PREFIX="$PWD/sdl2-uwp"
+cmake --build sdl2-build --config Release --parallel --target install
+
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+  -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 `
+  -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_PREFIX_PATH="$PWD/sdl2-uwp"
+cmake --build build --config Release --parallel -- /p:GenerateAppxPackageOnBuild=true
+```
+
+The engine draws with its software renderer through SDL2's Direct3D 11 backend,
+writes saves to the app's local data folder, and reports itself as an Xbox when
+running on a console. Its build settings are in `cmake/Platforms/WindowsStore.cmake`
+and its C++/CX entry point is in `source/Engine/Platforms/UWP/Entry.cpp`.
+
+To export a game for Xbox Series X|S, unzip the engine's `.msix` package into a
+runtime folder and run `--export-xbox-series` (or use the Xbox Series X|S button
+in the editor):
+
+```sh
+./HatchGameEngine --project-dir path/to/game --export-xbox-series out/xbox \
+  --xbox-series-runtime path/to/unzipped-msix --xbox-series-icon icon.png
+```
+
+Then pack and sign the exported folder with `makeappx pack` and `signtool sign`
+from the Windows SDK, and upload the `.msix` (and `Microsoft.VCLibs.x64.14.00.appx`
+from `Dependencies` if needed) through the Xbox Device Portal.
 
 ### WebAssembly
 

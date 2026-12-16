@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The engine as a UWP app, which is how it runs on an Xbox Series X|S (or an
+  Xbox One) in Developer Mode, and on Windows. cmake/Platforms/WindowsStore.cmake
+  fills this in; exporting for Xbox Series X|S gives an exported game its own
+  name and identity.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap mp">
+
+  <Identity
+    Name="@UWP_PACKAGE_NAME@"
+    Publisher="@UWP_PUBLISHER@"
+    Version="@UWP_PACKAGE_VERSION@" />
+
+  <mp:PhoneIdentity PhoneProductId="d8a7e5c2-4b3a-4f1e-9c2d-1a2b3c4d5e6f" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+
+  <Properties>
+    <DisplayName>@UWP_DISPLAY_NAME@</DisplayName>
+    <PublisherDisplayName>@UWP_PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="HatchGameEngine.App">
+      <uap:VisualElements
+        DisplayName="@UWP_DISPLAY_NAME@"
+        Description="@UWP_DESCRIPTION@"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+  </Capabilities>
+</Package>
