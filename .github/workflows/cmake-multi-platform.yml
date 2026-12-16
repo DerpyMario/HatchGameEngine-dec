@@ -1830,6 +1830,7 @@ jobs:
             -DGLEW_LIBRARY="${env:GLEW_LIB}" `
             -DGLEW_INCLUDE_DIR="${env:GLEW_INC}" `
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            -DUSING_OPENGL=OFF `
             -DUSE_OPEN_ASSET_IMPORT_LIBRARY=OFF
           cmake --build build --config Release --parallel
 
