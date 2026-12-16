@@ -1842,7 +1842,8 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $msix = Get-ChildItem -Path runtime/xbox-series-pkg -Include *.msix, *.appx -File | Select-Object -First 1
+          $msix = Get-ChildItem -Path runtime/xbox-series-pkg -File |
+            Where-Object { $_.Extension -in ".msix", ".appx" } | Select-Object -First 1
           if (-not $msix) { throw "No .msix/.appx found in HatchGameEngine-xbox-series artifact" }
           [System.IO.Compression.ZipFile]::ExtractToDirectory($msix.FullName, "${env:GITHUB_WORKSPACE}\runtime\xbox-series")
 
