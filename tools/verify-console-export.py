@@ -5,6 +5,7 @@ it was made from.
     verify-console-export.py switch <game.nro> <Resources folder> [runtime.nro]
     verify-console-export.py ps4 <folder> <Resources folder> [runtime folder]
     verify-console-export.py ps5 <folder> <Resources folder> [runtime folder]
+    verify-console-export.py xbox-series <folder> <Resources folder> [runtime folder]
 
 It reads what the export wrote the way the machine's own software does,
 without any of the engine's code:
@@ -517,8 +518,76 @@ def verify_ps5(folder, resources, runtime):
     compare_with_resources(read(os.path.join(folder, "Data.hatch")), resources)
 
 
+# ---- Xbox Series X|S (UWP) ----
+
+def verify_xbox_series(folder, resources, runtime):
+    for name in ["AppxManifest.xml", "Data.hatch"]:
+        if not os.path.isfile(os.path.join(folder, name)):
+            fail("%s is missing" % name)
+
+    for forbidden in ["AppxBlockMap.xml", "AppxSignature.p7x", "[Content_Types].xml", "AppxMetadata"]:
+        if os.path.exists(os.path.join(folder, forbidden)):
+            fail("%s should not be in the exported folder" % forbidden)
+
+    exes = [f for f in os.listdir(folder) if f.lower().endswith(".exe") and os.path.isfile(os.path.join(folder, f))]
+    if not exes:
+        fail("no .exe in exported folder")
+    if runtime:
+        for exe in exes:
+            rt_exe = os.path.join(runtime, exe)
+            if not os.path.isfile(rt_exe):
+                fail("runtime has no %s" % exe)
+            if read(os.path.join(folder, exe)) != read(rt_exe):
+                fail("%s is not the runtime's" % exe)
+            print("runtime: %s is the runtime's, %d bytes" % (exe, os.path.getsize(rt_exe)))
+
+    expected_icons = {
+        "Assets/Square150x150Logo.png": (150, 150),
+        "Assets/Square44x44Logo.png": (44, 44),
+        "Assets/StoreLogo.png": (50, 50),
+        "Assets/Wide310x150Logo.png": (310, 150),
+        "Assets/SplashScreen.png": (620, 300),
+    }
+    for rel, dims in expected_icons.items():
+        path = os.path.join(folder, rel)
+        if not os.path.isfile(path):
+            fail("%s is missing" % rel)
+        actual = png_size(read(path), rel)
+        if actual != dims:
+            fail("%s is %dx%d, expected %dx%d" % (rel, actual[0], actual[1], dims[0], dims[1]))
+    print("icons: all 5 UWP assets present with expected dimensions")
+
+    ns = {
+        "m": "http://schemas.microsoft.com/appx/manifest/foundation/windows10",
+        "uap": "http://schemas.microsoft.com/appx/manifest/uap/windows10",
+    }
+    manifest = ElementTree.fromstring(read(os.path.join(folder, "AppxManifest.xml")).decode("utf-8"))
+    identity = manifest.find("m:Identity", ns)
+    if identity is None or not (identity.get("Name") or "").startswith("Hatch."):
+        fail("AppxManifest.xml Identity/@Name must start with 'Hatch.'")
+
+    info = game_info(resources)
+    expected_desc = info["description"] or info["title"]
+    disp = manifest.findtext("m:Properties/m:DisplayName", default="", namespaces=ns)
+    if disp != info["title"]:
+        fail("AppxManifest.xml DisplayName is %r, expected %r" % (disp, info["title"]))
+    pub_disp = manifest.findtext("m:Properties/m:PublisherDisplayName", default="", namespaces=ns)
+    if pub_disp != info["developer"]:
+        fail("AppxManifest.xml PublisherDisplayName is %r, expected %r" % (pub_disp, info["developer"]))
+    vis = manifest.find("m:Applications/m:Application/uap:VisualElements", ns)
+    if vis is None:
+        fail("AppxManifest.xml is missing uap:VisualElements")
+    if vis.get("DisplayName") != info["title"]:
+        fail("uap:VisualElements DisplayName is %r, expected %r" % (vis.get("DisplayName"), info["title"]))
+    if vis.get("Description") != expected_desc:
+        fail("uap:VisualElements Description is %r, expected %r" % (vis.get("Description"), expected_desc))
+    print("AppxManifest.xml: %s (%r)" % (identity.get("Name"), disp))
+
+    compare_with_resources(read(os.path.join(folder, "Data.hatch")), resources)
+
+
 def main():
-    if len(sys.argv) < 4 or sys.argv[1] not in ("switch", "ps4", "ps5"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("switch", "ps4", "ps5", "xbox-series"):
         print(__doc__)
         sys.exit(2)
 
@@ -529,8 +598,10 @@ def main():
         verify_switch(path, resources, runtime)
     elif kind == "ps4":
         verify_ps4(path, resources, runtime)
-    else:
+    elif kind == "ps5":
         verify_ps5(path, resources, runtime)
+    else:
+        verify_xbox_series(path, resources, runtime)
 
 
 if __name__ == "__main__":
