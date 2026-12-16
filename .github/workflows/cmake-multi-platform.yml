@@ -287,7 +287,7 @@ jobs:
           if-no-files-found: error
 
   xbox-series:
-    if: ${{ inputs.job == '' || inputs.job == 'xbox-series' }}
+    if: ${{ inputs.job == '' || inputs.job == 'xbox-series' || inputs.job == 'xbox-series-export' }}
     # Xbox Series X|S, and Xbox One, in Developer Mode: the engine as a UWP app,
     # built with Visual Studio and the Windows SDK. Native console builds need
     # the GDK with Xbox Extensions, which only licensed partners get under NDA;
