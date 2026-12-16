@@ -27,6 +27,10 @@
 #include <Engine/Platforms/3DS/System.h>
 #endif
 
+#ifdef SWITCH
+#include <sys/iosupport.h>
+#endif
+
 #define PICTURES_DIR_NAME "pictures"
 #define SCREENSHOTS_DIR_NAME "screenshots"
 
@@ -245,8 +249,15 @@ std::string Path::GetConsoleBasePath() {
 	// Safety check for base path macro
 	static_assert(!basePath.empty() && basePath.back() == '/', "Path must end with '/'");
 	return std::string(basePath);
-#elif defined(SWITCH_ROMFS)
-	return std::string("romfs:/");
+#elif defined(SWITCH)
+	// A game built into the .nro, or exported with --export-switch, is in its
+	// RomFS, which is mounted at startup when there is one. Without one, the
+	// data sits beside the .nro, which is where libnx starts the working
+	// directory.
+	if (FindDevice("romfs:") >= 0) {
+		return std::string("romfs:/");
+	}
+	return GetPortableModePath();
 #elif defined(N3DS)
 	// An exported game carries its data in the .3dsx's RomFS. Without one,
 	// the data sits beside the .3dsx, which is where libctru starts the
@@ -255,6 +266,9 @@ std::string Path::GetConsoleBasePath() {
 		return std::string("romfs:/");
 	}
 	return GetPortableModePath();
+#elif defined(PLAYSTATION4)
+	// The package's own files, which is where an exported game's data is.
+	return std::string("/app0/");
 #else
 	// Fallback path is cwd, add a custom path if needed (ending with '/')
 	return GetPortableModePath();
@@ -262,7 +276,7 @@ std::string Path::GetConsoleBasePath() {
 }
 
 std::string Path::GetConsolePrefPath() {
-#if defined(SWITCH) || defined(N3DS)
+#if defined(SWITCH) || defined(N3DS) || defined(PLAYSTATION4)
 	// Asked for while GameConfig.xml is still being read, there is no game
 	// identifier yet, and no saves folder; that is what an empty path says, as
 	// it does on a computer. Built from the null pointer instead, it threw,
@@ -280,6 +294,10 @@ std::string Path::GetConsolePrefPath() {
 	// Where homebrew keeps its files on the SD card, and where SDL's own
 	// SDL_GetPrefPath puts them on the 3DS.
 	return std::string("sdmc:/3ds/") + gameName + "/";
+#elif defined(PLAYSTATION4)
+	// A package's own folder is read-only. /data is where PS4 homebrew keeps
+	// what it writes.
+	return std::string("/data/hatch/") + gameName + "/";
 #elif defined(XBOX)
 	// The Xbox mounts the folder the title was launched from as D:, so what the
 	// game writes sits beside it, the way it does on the Switch. A real title

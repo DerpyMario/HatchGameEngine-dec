@@ -142,7 +142,14 @@ typedef int64_t Sint64;
 #define NEW_STRUCT_MACRO(n) n
 #endif
 
-#if defined(__unix__) && !defined(UNIX)
+// The PS4 and the PS5 are both PlayStation to the engine and to scripts.
+#if defined(PLAYSTATION4) || defined(PLAYSTATION5)
+#define PLAYSTATION 1
+#endif
+
+// A PlayStation's compiler targets FreeBSD, and so says it is Unix, but the
+// console has none of the folders a Unix desktop keeps settings and saves in.
+#if defined(__unix__) && !defined(UNIX) && !defined(PLAYSTATION)
 #define UNIX __unix__
 #endif
 

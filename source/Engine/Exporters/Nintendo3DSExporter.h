@@ -1,19 +1,9 @@
 #ifndef ENGINE_EXPORTERS_NINTENDO3DSEXPORTER_H
 #define ENGINE_EXPORTERS_NINTENDO3DSEXPORTER_H
 
-#include <Engine/Includes/Standard.h>
+#include <Engine/Exporters/ConsoleExport.h>
 
-struct Nintendo3DSExportResult {
-    bool   Success;
-
-    int    FileCount;     // files packed into Data.hatch
-    size_t DataBytes;     // what they add up to before compression
-    size_t PackedBytes;   // Data.hatch itself
-    size_t RuntimeBytes;  // the engine's code, as taken from the runtime
-    size_t OutputBytes;   // the .3dsx that was written
-
-    char   Message[512];
-};
+typedef ConsoleExportResult Nintendo3DSExportResult;
 
 // A game for the 3DS, as one .3dsx the Homebrew Launcher can run.
 //
@@ -25,13 +15,8 @@ struct Nintendo3DSExportResult {
 // Launcher and the HOME Menu show.
 class Nintendo3DSExporter {
 private:
-    static bool ReadFile(const char* path, vector<Uint8>* out);
-    static bool WriteFile(const char* path, const vector<Uint8>& data);
-    static bool FindRuntime(const char* requested, std::string* out);
-    static bool PackFolder(const char* folder, vector<Uint8>* out, Nintendo3DSExportResult* result);
     static void BuildRomFS(const char* name, const vector<Uint8>& data, vector<Uint8>* out);
     static void PutTitle(Uint8* field, size_t fieldBytes, const char* text);
-    static bool LoadIcon(const char* path, vector<Uint32>* rgba, int* width, int* height);
     static void PutIcon(Uint8* out, int size, const vector<Uint32>& rgba, int width, int height);
     static bool BuildSMDH(const Uint8* runtimeSMDH, const char* iconPath, vector<Uint8>* out, char* error, size_t errorSize);
 

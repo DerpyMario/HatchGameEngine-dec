@@ -12,13 +12,17 @@
 #include <Engine/Diagnostics/Memory.h>
 #include <Engine/Diagnostics/MemoryPools.h>
 #include <Engine/Diagnostics/PerformanceViewer.h>
+#include <Engine/Error.h>
 #include <Engine/Exporters/DreamcastExporter.h>
 #include <Engine/Exporters/GameGearExporter.h>
 #include <Engine/Exporters/MegaCDExporter.h>
 #include <Engine/Exporters/MegaDriveExporter.h>
 #include <Engine/Exporters/Nintendo3DSExporter.h>
+#include <Engine/Exporters/PS4Exporter.h>
+#include <Engine/Exporters/PS5Exporter.h>
 #include <Engine/Exporters/Sega32XExporter.h>
 #include <Engine/Exporters/SegaSaturnExporter.h>
+#include <Engine/Exporters/SwitchExporter.h>
 #include <Engine/Extensions/Discord.h>
 #include <Engine/Filesystem/Directory.h>
 #include <Engine/Filesystem/File.h>
@@ -178,6 +182,16 @@ std::string Application::DreamcastScene3DPath;
 std::string Application::Nintendo3DSExportPath;
 std::string Application::Nintendo3DSRuntimePath;
 std::string Application::Nintendo3DSIconPath;
+std::string Application::SwitchExportPath;
+std::string Application::SwitchRuntimePath;
+std::string Application::SwitchIconPath;
+std::string Application::PS4ExportPath;
+std::string Application::PS4RuntimePath;
+std::string Application::PS4IconPath;
+std::string Application::PS4TitleID;
+std::string Application::PS5ExportPath;
+std::string Application::PS5RuntimePath;
+std::string Application::PS5IconPath;
 std::string Application::ConvertModelFrom;
 std::string Application::ConvertModelTo;
 
@@ -476,6 +490,22 @@ void Application::PrintCommandLineUsage() {
 	printf("                          Nintendo 3DS and exit. Needs --3ds-runtime.\n");
 	printf("  --3ds-runtime <file>    The engine built for the 3DS, as a .3dsx.\n");
 	printf("  --3ds-icon <file>       A PNG to use as the game's 3DS icon.\n");
+	printf("  --export-switch <file>  Pack the whole game into an .nro for the\n");
+	printf("                          Nintendo Switch or the Switch 2, whichever\n");
+	printf("                          the runtime is for, and exit.\n");
+	printf("  --switch-runtime <file> The engine built for the Switch or the\n");
+	printf("                          Switch 2, as an .nro.\n");
+	printf("  --switch-icon <file>    A PNG to use as the game's Switch icon.\n");
+	printf("  --export-ps4 <folder>   Write the game as a PlayStation 4 package\n");
+	printf("                          project, for PkgTool.Core, and exit.\n");
+	printf("  --ps4-runtime <folder>  The folder the engine's PS4 build makes.\n");
+	printf("  --ps4-icon <file>       A PNG to use as the game's PS4 icon.\n");
+	printf("  --ps4-title-id <id>     The package's title ID, like HTCH00001.\n");
+	printf("                          Made from the game's identifier if not given.\n");
+	printf("  --export-ps5 <folder>   Write the game as a folder for the PS5's\n");
+	printf("                          homebrew launcher, and exit.\n");
+	printf("  --ps5-runtime <path>    The folder the engine's PS5 build makes.\n");
+	printf("  --ps5-icon <file>       A PNG to use as the game's PS5 icon.\n");
 	printf("  --convert-model <from> <to>\n");
 	printf("                          Load a model and save it as a Hatch model.\n");
 	printf("  --help                  Show this text.\n\n");
@@ -585,6 +615,38 @@ size_t Application::ProcessCommandLineOption(std::string arg, size_t i) {
 	else if (arg == "--3ds-icon") {
 		return ReadCmdLinePath(i, Nintendo3DSIconPath);
 	}
+	// The same, for the Switch and the Switch 2, which take the same kind of
+	// file, and for the PlayStations.
+	else if (arg == "--export-switch") {
+		return ReadCmdLinePath(i, SwitchExportPath);
+	}
+	else if (arg == "--switch-runtime") {
+		return ReadCmdLinePath(i, SwitchRuntimePath);
+	}
+	else if (arg == "--switch-icon") {
+		return ReadCmdLinePath(i, SwitchIconPath);
+	}
+	else if (arg == "--export-ps4") {
+		return ReadCmdLinePath(i, PS4ExportPath);
+	}
+	else if (arg == "--ps4-runtime") {
+		return ReadCmdLinePath(i, PS4RuntimePath);
+	}
+	else if (arg == "--ps4-icon") {
+		return ReadCmdLinePath(i, PS4IconPath);
+	}
+	else if (arg == "--ps4-title-id") {
+		return ReadCmdLinePath(i, PS4TitleID);
+	}
+	else if (arg == "--export-ps5") {
+		return ReadCmdLinePath(i, PS5ExportPath);
+	}
+	else if (arg == "--ps5-runtime") {
+		return ReadCmdLinePath(i, PS5RuntimePath);
+	}
+	else if (arg == "--ps5-icon") {
+		return ReadCmdLinePath(i, PS5IconPath);
+	}
 	// A 3D scene is not the scene that is loaded -- it is a file of its own --
 	// so these are told which one to carry rather than guessing.
 	else if (arg == "--export-saturn-3d") {
@@ -644,10 +706,20 @@ void Application::LogSystemInfo() {
 		platform = "Linux";
 		break;
 	case Platforms::Switch:
+#ifdef __SWITCH2__
+		platform = "Nintendo Switch 2";
+#else
 		platform = "Nintendo Switch";
+#endif
 		break;
 	case Platforms::PlayStation:
+#if defined(PLAYSTATION5)
+		platform = "PlayStation 5";
+#elif defined(PLAYSTATION4)
+		platform = "PlayStation 4";
+#else
 		platform = "PlayStation";
+#endif
 		break;
 	case Platforms::Xbox:
 		platform = "Xbox";
@@ -710,10 +782,19 @@ void Application::CreateWindow() {
 		Application::WindowHeight * Application::WindowScale,
 		window_flags);
 
+	// Without a window, the renderer is the first to notice, and can only say
+	// that the window is not valid. SDL knows why it could not make one -- on
+	// a console it is usually that its graphics driver would not start.
+	if (!Application::Window) {
+		Error::Fatal("Could not create the window: %s", SDL_GetError());
+	}
+
 	Application::Settings->GetBool("display", "fullscreen", &Application::WindowFullscreen);
-	// SDL makes every window on the 3DS fill a screen, whatever the settings
-	// say; saying so too keeps the window's size and the screen's in step.
-	if (Application::Platform == Platforms::Nintendo3DS) {
+	// SDL makes every window on the 3DS and the PlayStations fill the screen,
+	// whatever the settings say; saying so too keeps the window's size and the
+	// screen's in step.
+	if (Application::Platform == Platforms::Nintendo3DS ||
+		Application::Platform == Platforms::PlayStation) {
 		Application::WindowFullscreen = true;
 	}
 	Application::Settings->GetBool("display", "borderless", &Application::WindowBorderless);
@@ -2408,7 +2489,8 @@ void Application::RunWebFrame() {
 bool Application::IsExportRequested() {
 	return MegaDriveExportPath.size() || Sega32XExportPath.size() || MegaCDExportPath.size() ||
 		GameGearExportPath.size() || SegaSaturnExportPath.size() ||
-		DreamcastExportPath.size() || Nintendo3DSExportPath.size() || ConvertModelFrom.size();
+		DreamcastExportPath.size() || Nintendo3DSExportPath.size() || SwitchExportPath.size() ||
+		PS4ExportPath.size() || PS5ExportPath.size() || ConvertModelFrom.size();
 }
 
 // --project-dir moves into the project, so a path given relative to where the
@@ -2460,6 +2542,33 @@ bool Application::RunRequestedExport() {
 
 		Nintendo3DSExportResult exported =
 			Nintendo3DSExporter::Export(output.c_str(), runtime.c_str(), icon.c_str());
+		REPORT_EXPORT(exported);
+	}
+	if (SwitchExportPath.size()) {
+		std::string output = FromLaunchDirectory(SwitchExportPath);
+		std::string runtime = FromLaunchDirectory(SwitchRuntimePath);
+		std::string icon = FromLaunchDirectory(SwitchIconPath);
+
+		ConsoleExportResult exported =
+			SwitchExporter::Export(output.c_str(), runtime.c_str(), icon.c_str());
+		REPORT_EXPORT(exported);
+	}
+	if (PS4ExportPath.size()) {
+		std::string output = FromLaunchDirectory(PS4ExportPath);
+		std::string runtime = FromLaunchDirectory(PS4RuntimePath);
+		std::string icon = FromLaunchDirectory(PS4IconPath);
+
+		ConsoleExportResult exported =
+			PS4Exporter::Export(output.c_str(), runtime.c_str(), icon.c_str(), PS4TitleID.c_str());
+		REPORT_EXPORT(exported);
+	}
+	if (PS5ExportPath.size()) {
+		std::string output = FromLaunchDirectory(PS5ExportPath);
+		std::string runtime = FromLaunchDirectory(PS5RuntimePath);
+		std::string icon = FromLaunchDirectory(PS5IconPath);
+
+		ConsoleExportResult exported =
+			PS5Exporter::Export(output.c_str(), runtime.c_str(), icon.c_str());
 		REPORT_EXPORT(exported);
 	}
 	if (SegaSaturnExportPath.size()) {

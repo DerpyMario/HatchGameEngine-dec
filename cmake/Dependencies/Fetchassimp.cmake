@@ -7,12 +7,15 @@ if(NOT ZLIB_FOUND)
   include(cmake/Dependencies/Fetchzlib.cmake)
 endif()
 
-# assimp static build
+# assimp static build. assimp makes its own warnings errors, and a compiler
+# newer than it knows -- devkitA64's GCC 16 is one -- finds new things to warn
+# about in the code it carries, so they are left as warnings.
 CPMAddPackage(
   NAME assimp
   URL https://github.com/assimp/assimp/archive/refs/tags/v6.0.4.zip
   OPTIONS
     "BUILD_SHARED_LIBS OFF"
+    "ASSIMP_WARNINGS_AS_ERRORS OFF"
     "EXCLUDE_FROM_ALL ON"
     "ZLIB_USE_STATIC_LIBS ON"
     "ASSIMP_BUILD_ZLIB OFF"

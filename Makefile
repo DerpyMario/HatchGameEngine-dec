@@ -176,15 +176,19 @@ CPPFILES := \
 	source/Engine/Utilities/PrintBuffer.cpp \
 	source/Engine/Utilities/Screenshot.cpp \
 	source/Engine/Utilities/StringUtils.cpp \
+	source/Engine/Exporters/ConsoleExport.cpp \
 	source/Engine/Exporters/DreamcastExporter.cpp \
 	source/Engine/Exporters/GameGearExporter.cpp \
 	source/Engine/Exporters/MegaCDExporter.cpp \
 	source/Engine/Exporters/MegaDriveExporter.cpp \
 	source/Engine/Exporters/Nintendo3DSExporter.cpp \
+	source/Engine/Exporters/PS4Exporter.cpp \
+	source/Engine/Exporters/PS5Exporter.cpp \
 	source/Engine/Exporters/Sega32XExporter.cpp \
 	source/Engine/Exporters/SegaSaturnExporter.cpp \
 	source/Engine/Exporters/SegaSceneArt.cpp \
 	source/Engine/Exporters/SegaVDPConverter.cpp \
+	source/Engine/Exporters/SwitchExporter.cpp \
 	source/Engine/Platforms/3DS/System.cpp \
 	source/Engine/Platforms/Xbox/Exceptions.cpp \
 	source/Engine/Platforms/Xbox/Filesystem.cpp \
@@ -271,6 +275,7 @@ PRVHFILES := \
 	source/Engine/Input/InputPlayer.h \
 	source/Engine/Input/InputAction.h \
 	source/Engine/Application.h \
+	source/Engine/Exporters/ConsoleExport.h \
 	source/Engine/Exporters/DreamcastExporter.h \
 	source/Engine/Exporters/DreamcastTypes.h \
 	source/Engine/Exporters/GameGearExporter.h \
@@ -280,6 +285,8 @@ PRVHFILES := \
 	source/Engine/Exporters/MegaDriveExporter.h \
 	source/Engine/Exporters/MegaDriveTypes.h \
 	source/Engine/Exporters/Nintendo3DSExporter.h \
+	source/Engine/Exporters/PS4Exporter.h \
+	source/Engine/Exporters/PS5Exporter.h \
 	source/Engine/Exporters/Sega32XExporter.h \
 	source/Engine/Exporters/Sega32XTypes.h \
 	source/Engine/Exporters/SegaSaturnExporter.h \
@@ -287,6 +294,7 @@ PRVHFILES := \
 	source/Engine/Exporters/SegaSceneArt.h \
 	source/Engine/Exporters/SegaVDPConverter.h \
 	source/Engine/Exporters/SegaVDPTypes.h \
+	source/Engine/Exporters/SwitchExporter.h \
 	source/Engine/Includes/WebStorage.h \
 	source/Engine/Includes/XboxCompat.h \
 	source/Engine/Rendering/Scene3DTypes.h \

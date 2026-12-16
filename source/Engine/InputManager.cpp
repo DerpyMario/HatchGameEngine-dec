@@ -297,6 +297,19 @@ Controller* InputManager::OpenController(int index) {
 }
 
 void InputManager::InitControllers() {
+#ifdef PLAYSTATION4
+	// The PS4's SDL port gives its pads a GUID of its own that no controller
+	// SDL knows has, so without this the pad is a joystick the engine never
+	// opens. The numbers are the port's: the face buttons first, the touch
+	// pad as Select, and the triggers as buttons.
+	SDL_GameControllerAddMapping("01800000000000000000000000000000,PS4 Controller,"
+				     "a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,"
+				     "back:b17,start:b9,leftstick:b11,rightstick:b12,"
+				     "dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,"
+				     "lefttrigger:b18,righttrigger:b19,"
+				     "leftx:a0,lefty:a1,rightx:a4,righty:a5,");
+#endif
+
 	int numControllers = 0;
 	int numJoysticks = SDL_NumJoysticks();
 	for (int i = 0; i < numJoysticks; i++) {

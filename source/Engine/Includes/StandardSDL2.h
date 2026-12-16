@@ -11,7 +11,16 @@
 // SDL2 includes
 #include <SDL2/SDL.h>
 // Important includes
+#ifdef __SWITCH2__
+// libounce, the Switch 2's libnx, calls its hardware video decoder's handle
+// VideoDecoder, which is also one of the engine's classes. The engine does not
+// use the decoder, so its name is changed on the way in.
+#define VideoDecoder SwitchVideoDecoder
 #include <switch.h>
+#undef VideoDecoder
+#else
+#include <switch.h>
+#endif
 #elif IOS
 // SDL2 includes
 #include "SDL.h"
@@ -23,6 +32,9 @@
 // SDL2 includes
 #include <SDL.h>
 #elif EMSCRIPTEN
+// SDL2 includes
+#include <SDL.h>
+#elif PLAYSTATION
 // SDL2 includes
 #include <SDL.h>
 #elif N3DS

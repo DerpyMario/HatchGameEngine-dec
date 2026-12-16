@@ -317,6 +317,22 @@ HatchGameEngine [options] [scene file]
                           Nintendo 3DS and exit. Needs --3ds-runtime.
   --3ds-runtime <file>    The engine built for the 3DS, as a .3dsx.
   --3ds-icon <file>       A PNG to use as the game's 3DS icon.
+  --export-switch <file>  Pack the whole game into an .nro for the
+                          Nintendo Switch or the Switch 2, whichever
+                          the runtime is for, and exit.
+  --switch-runtime <file> The engine built for the Switch or the
+                          Switch 2, as an .nro.
+  --switch-icon <file>    A PNG to use as the game's Switch icon.
+  --export-ps4 <folder>   Write the game as a PlayStation 4 package
+                          project, for PkgTool.Core, and exit.
+  --ps4-runtime <folder>  The folder the engine's PS4 build makes.
+  --ps4-icon <file>       A PNG to use as the game's PS4 icon.
+  --ps4-title-id <id>     The package's title ID, like HTCH00001.
+                          Made from the game's identifier if not given.
+  --export-ps5 <folder>   Write the game as a folder for the PS5's
+                          homebrew launcher, and exit.
+  --ps5-runtime <path>    The folder the engine's PS5 build makes.
+  --ps5-icon <file>       A PNG to use as the game's PS5 icon.
   --convert-model <from> <to>
                           Load a model and save it as a Hatch model.
   --help                  Show this text.
@@ -346,6 +362,9 @@ one self-contained application for every target:
 | `HatchGameEngine-linux-x86_64` | A single executable |
 | `HatchGameEngine-linux-aarch64` | A single executable |
 | `HatchGameEngine-switch` | A `.nro` for the Nintendo Switch homebrew launcher |
+| `HatchGameEngine-switch2` | A `.nro` for the Nintendo Switch 2's homebrew launcher, under kaiHEN (experimental) |
+| `HatchGameEngine-ps4` | The engine for the PlayStation 4: the folder a game's package is made from -- `eboot.bin`, the modules every package carries, and an icon |
+| `HatchGameEngine-ps5` | The engine for the PlayStation 5: `eboot.elf` and an icon, for the homebrew launcher |
 | `HatchGameEngine-3ds` | The engine for the Nintendo 3DS: a `.3dsx` for the Homebrew Launcher, and the `.elf` a `.cia` is made from |
 | `HatchGameEngine-xbox` | A `default.xbe` for the original Xbox |
 | `HatchGameEngine-web` | A page -- `index.html`, `index.js`, `index.wasm` -- to drop on any static host |
@@ -356,6 +375,8 @@ one self-contained application for every target:
 | `HatchGameEngine-saturn-sample-discs` | Two Saturn discs: the same scene as a VDP2 bitmap, and a 3D scene as VDP1 polygons |
 | `HatchGameEngine-dreamcast-sample-binaries` | Two Dreamcast binaries: the same scene as PowerVR textures, and a 3D scene as PowerVR polygons |
 | `HatchGameEngine-3ds-sample` | The 3DS sample game exported whole: a `.3dsx` and a `.cia` |
+| `HatchGameEngine-switch-sample` | The same game exported for the Switch and for the Switch 2: two `.nro`s |
+| `HatchGameEngine-playstation-sample` | The same game exported for the PS4, as a `.pkg`, and for the PS5, as a homebrew folder |
 
 Each desktop job links SDL2, GLEW and the C++ runtime into the executable, so
 what comes out asks nothing of the machine it lands on beyond what the operating
@@ -365,12 +386,13 @@ the static C runtime, so no Visual C++ redistributable is needed either.
 The Unix artifacts arrive as tarballs because a zip -- which is what GitHub
 wraps artifacts in -- does not carry the executable bit.
 
-The Switch, 3DS, Xbox and WebAssembly jobs are the exceptions. None of them
-builds GLEW, and only the 3DS builds SDL2: the Switch gets it from devkitPro,
-the Xbox from nxdk, and the browser from Emscripten's ports, while devkitPro has
-no SDL2 for the 3DS, so that job builds SDL2's own 3DS port first. What they
-produce is a title, homebrew applications and a web page rather than a desktop
-application. See below.
+The Switch, Switch 2, 3DS, PS4, PS5, Xbox and WebAssembly jobs are the
+exceptions. None of them builds GLEW, and only the 3DS builds SDL2: the Switch
+and the Switch 2 get it from devkitPro, the PS4 from the OpenOrbis toolchain,
+the PS5 from ps5-payload-sdk's packages, the Xbox from nxdk, and the browser
+from Emscripten's ports, while devkitPro has no SDL2 for the 3DS, so that job
+builds SDL2's own 3DS port first. What they produce is a title, homebrew
+applications and a web page rather than a desktop application. See below.
 
 The six SEGA jobs are not builds of the engine at all -- it does not run on any
 of that hardware. They check the export the other way round: that a scene still
@@ -387,7 +409,11 @@ The 3DS export job is the other kind of export: the 3DS runs the engine, so it
 takes the whole sample game, scripts and all, and packs it into the engine the
 Nintendo 3DS job built. It then reads the `.3dsx` back without the engine's
 code, unpacks the game from it and compares it with the project file by file,
-and makes the same game into a `.cia`.
+and makes the same game into a `.cia`. The Switch and PlayStation export jobs
+do the same with the Switch, Switch 2, PS4 and PS5 builds, checking what comes
+out with `tools/verify-console-export.py`; the PlayStation job also makes the
+PS4 export into a package with OpenOrbis's PkgTool.Core and has it check every
+digest and signature in it.
 
 ## Building
 ### Microsoft Windows
@@ -414,6 +440,94 @@ cmake --build build --parallel
 
 Each platform's own build settings live in `cmake/Platforms`, one file named
 after the system CMake is building for.
+
+`build/HatchGameEngine.nro` is the engine on its own, for the Homebrew Menu.
+Copied to the SD card with a `Data.hatch` or a `Resources` folder in the same
+folder, it runs that game.
+
+#### Exporting a game
+
+To make a game into an `.nro` of its own, export it from the engine running on
+a computer, pointing it at the Switch build -- or the Switch 2 build, below,
+which takes the same option and makes the same kind of file:
+
+```sh
+HatchGameEngine --project-dir MyGame \
+                --export-switch MyGame.nro \
+                --switch-runtime HatchGameEngine.nro \
+                --switch-icon icon.png
+```
+
+The editor does the same from the **Scenes** tab, under **Export For Nintendo
+Switch / Switch 2**. As for the 3DS, the whole game goes across, scripts and
+all:
+
+- The `Resources` folder, with the scripts compiled into it, is packed into a
+  compressed `Data.hatch`, and that goes in the `.nro`'s RomFS -- laid out
+  exactly as devkitPro's `build_romfs` lays one out. The engine mounts the
+  RomFS when it starts and looks for the game there first.
+- The game's name, developer and version from `GameConfig.xml` go in the NACP,
+  which is what the Homebrew Menu shows. The icon is the engine's unless
+  `--switch-icon` gives a PNG or a JPEG, which is made into the 256x256 JPEG
+  the menu wants.
+- The program itself is the runtime's, byte for byte, so the export says which
+  machine it is for: libounce marks what it builds for the Switch 2.
+
+`tools/verify-console-export.py switch` reads an exported `.nro` back without
+any of the engine's code and checks it against the project.
+
+Without a console, an exported game can be tried in
+[Lichii](https://github.com/zortos293/Lichii), a Switch and Switch 2 emulator
+that runs homebrew `.nro` files with no keys or firmware. The sample game runs
+there: its scene, script and sound load from the `.nro`'s RomFS and it draws.
+Lichii does not yet give Switch 2 homebrew its GPU, so a Switch 2 build stops
+there with "Could not create the window: Could not initialize EGL". Lichii's own
+README warns that other sites offer fake downloads under its name; get it only
+from its GitHub releases. With no sound device, set `output_engine` to `null`
+in the `[Audio]` section of its configuration, or it stops while starting.
+
+### Nintendo Switch 2 (experimental)
+
+There is no official way to run homebrew on a Switch 2, and this build is as
+experimental as what it runs on. It is made with
+[ounce-devkit](https://github.com/ouncebrew/ounce-devkit), which adds the
+Switch 2 to devkitPro: [libounce](https://github.com/ouncebrew/libounce), a
+libnx-compatible library for the Switch 2, and
+[OunceVK](https://github.com/ouncebrew/ouncevk), Mesa's Vulkan and OpenGL for
+its GPU. The compiler and devkitPro's Switch portlibs, SDL2 among them, are
+used as they are. What it makes runs in the Homebrew Menu under
+[kaiHEN](https://github.com/ouncebrew/kaihen), a homebrew enabler for the
+Switch 2.
+
+> **Read kaiHEN's own warnings before using it.** It gives homebrew full
+> access to the system, including the NAND, so a malicious program can brick
+> the console for good; and fake kaiHEN downloads are going around, so get it
+> only from its own repository.
+
+ounce-devkit's packages come from its own pacman repository; its `install.sh`
+adds the repository and its signing key to devkitPro's pacman. The devkit is
+built with the devkitA64 devkitPro serves now, so update that too. Then:
+
+```sh
+sh install.sh            # from a clone of ounce-devkit
+sudo dkp-pacman -Sy devkitA64
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/libounce/cmake/Switch2.cmake"
+cmake --build build --parallel
+```
+
+libounce's toolchain file keeps CMake's name for the system as
+`NintendoSwitch`, so the build goes through `cmake/Platforms/NintendoSwitch.cmake`
+like the Switch's, with `__SWITCH2__` defined. It renders with OpenGL ES, which
+OunceVK provides on top of Vulkan. `build/HatchGameEngine.nro` goes in
+`/switch/` on the SD card, as on a Switch, and `--export-switch` makes a game
+into one in the same way.
+
+| | |
+| --- | --- |
+| Status | Built and exported in CI. In the Lichii emulator it starts and loads the game, but gets no GPU there (see above). It has not been run on a Switch 2 here. |
+| Licences | ounce-devkit is MIT; libounce is libnx's ISC licence; OunceVK is Mesa's licences; kaiHEN is GPL-2.0. |
 
 ### Nintendo 3DS
 
@@ -519,6 +633,121 @@ the range homebrew uses, unless `--unique-id` gives one.
 The engine's 3DS code is reached with `#if N3DS`, its build settings are in
 `cmake/Platforms/Nintendo3DS.cmake`, and the little of libctru it calls
 directly is in `source/Engine/Platforms/3DS/System.cpp`.
+
+### PlayStation 4
+
+The PS4 runs the engine as homebrew, built with the
+[OpenOrbis PS4 toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain),
+which is open source and has no part of Sony's SDK in it. Its releases carry
+the C and C++ libraries, stubs for the system libraries, a port of SDL2, and
+the tools that make the program into `eboot.bin` and build packages; the
+compiler and linker are LLVM's own, clang 18 and lld. It needs OpenOrbis
+v0.5.2 or later, which is where C++ exceptions arrived. OpenOrbis has no CMake
+support of its own, so `cmake/Toolchains/PS4.cmake` does what its sample
+Makefiles do.
+
+```sh
+# The toolchain, once: the release built for LLVM 18.
+curl -LO https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+mkdir openorbis && tar xzf toolchain-llvm-18.tar.gz -C openorbis
+export OO_PS4_TOOLCHAIN="$PWD/openorbis/OpenOrbis/PS4Toolchain"
+
+# The engine. clang-18, lld-18 and llvm-18 on Ubuntu.
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/Toolchains/PS4.cmake
+cmake --build build --parallel
+```
+
+`build/HatchGameEngine-PS4` is the runtime: `eboot.bin`, the stand-ins
+OpenOrbis provides for the modules every package carries, and the engine's
+icon. A PS4 installs packages rather than running programs from a folder, so a
+game is exported into a package project, and that is made into a `.pkg`:
+
+```sh
+HatchGameEngine --project-dir MyGame \
+                --export-ps4 MyGame-PS4 \
+                --ps4-runtime HatchGameEngine-PS4 \
+                --ps4-icon icon.png
+
+cd MyGame-PS4
+"$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_build pkg.gp4 .
+```
+
+The editor does the export from the **Scenes** tab, under **Export For
+PlayStation 4**.
+
+- The game is packed into `Data.hatch` beside `eboot.bin`, which is where the
+  engine looks for it: `/app0/`, the package's own files.
+- `sce_sys/param.sfo` gets the game's name and version, and the package its
+  IDs. The title ID is `HTCH` and five digits made from the game's identifier,
+  so it stays the same from one export to the next, unless `--ps4-title-id`
+  gives one; two packages with the same one replace each other.
+- `pkg.gp4` lists the package's files, as OpenOrbis's `create-gp4` would.
+  PkgTool.Core is a .NET program that wants OpenSSL 1.1 -- Ubuntu 20.04 has it,
+  and that is what CI runs it on. It makes a fake-signed package, which only a
+  PS4 running a homebrew enabler that accepts those will install.
+
+`tools/verify-console-export.py ps4` checks an export against the project
+without any of the engine's code.
+
+| | |
+| --- | --- |
+| Status | Built, exported and packaged in CI; the package passes PkgTool.Core's own checks. It has not been run on a PS4 here. |
+| Rendering | There is no OpenGL, so, as on the 3DS, the engine's software renderer draws every view and SDL2 puts the result on the screen. The window fills it. |
+| Controls | The DualShock 4 is a game controller to the engine: Cross, Circle, Square and Triangle are A, B, X and Y, Options is Start, the touchpad's click is Back, and the sticks, D-pad, L1, R1, L2, R2, L3 and R3 are where they look. |
+| Game data | `/app0/Data.hatch`, inside the package. |
+| Saves, settings and the log | `/data/hatch/<game identifier>/`, since a package's own files cannot be written to. |
+| 3D models | No Open Asset Import Library. The engine's own model formats are unaffected. |
+
+### PlayStation 5
+
+The PS5 runs the engine as a homebrew payload, built with
+[ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk), which is open source
+and has no part of Sony's SDK in it, and its port of SDL2. Releases of its
+[package repository](https://github.com/ps5-payload-dev/pacbrew-repo) carry the
+SDK and its libraries prebuilt; the compiler and linker are LLVM's own,
+clang 18 and lld.
+
+```sh
+# The SDK, once.
+curl -LO https://github.com/ps5-payload-dev/pacbrew-repo/releases/download/v0.41.1/ps5-payload-dev.tar.gz
+mkdir ps5 && tar xzf ps5-payload-dev.tar.gz -C ps5
+export PS5_PAYLOAD_SDK="$PWD/ps5/opt/ps5-payload-sdk"
+
+# The engine. clang-18, lld-18 and llvm-18 on Ubuntu.
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$PS5_PAYLOAD_SDK/toolchain/prospero.cmake"
+cmake --build build --parallel
+```
+
+`build/HatchGameEngine-PS5` is the runtime: `eboot.elf` and the engine's icon.
+Games run from [ps5-payload-websrv](https://github.com/ps5-payload-dev/websrv),
+the PS5's homebrew launcher, which looks for them in `/data/homebrew` and in a
+`homebrew` folder on a USB drive. `--export-ps5` makes a game into a folder to
+put there:
+
+```sh
+HatchGameEngine --project-dir MyGame \
+                --export-ps5 MyGame \
+                --ps5-runtime HatchGameEngine-PS5 \
+                --ps5-icon icon.png
+```
+
+The folder holds `eboot.elf`, the game as `Data.hatch`, the icon the launcher
+shows, and a `homebrew.js` that gives the launcher the game's name and starts
+`eboot.elf` in the game's folder, which is where the engine looks for the game.
+The editor does the same from the **Scenes** tab, under **Export For
+PlayStation 5**, and `tools/verify-console-export.py ps5` checks the result.
+
+| | |
+| --- | --- |
+| Status | Built and exported in CI. It has not been run on a PS5 here. |
+| What it needs | A PS5 that runs homebrew payloads, with ps5-payload-elfldr and ps5-payload-websrv running. |
+| Rendering | The engine's software renderer draws every view and SDL2 puts the result on the screen. SDL2's PS5 port can reach the GPU through Mesa, but only where Mesa has been installed on the console as well, so the engine does not count on it. |
+| Controls | The DualSense is a game controller to the engine, with SDL2's own mapping for it. |
+| Game data, saves, settings and the log | The game's own folder. |
+| 3D models | No Open Asset Import Library. The engine's own model formats are unaffected. |
+| Licence | Most of ps5-payload-sdk is GPLv3 or later, including the start-up code and libraries that are linked into `eboot.elf`. Check what that means for a game you give to others. |
 
 ### Xbox
 

@@ -329,15 +329,19 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClCompile Include="..\source\Libraries\clipper2\clipper.rectclip.cpp" />
     <ClCompile Include="..\source\Libraries\linenoise-ng\linenoise.cpp" />
     <ClCompile Include="..\source\Libraries\linenoise-ng\wcwidth.cpp" />
+    <ClCompile Include="..\source\Engine\Exporters\ConsoleExport.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\DreamcastExporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\GameGearExporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\MegaCDExporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\MegaDriveExporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\Nintendo3DSExporter.cpp" />
+    <ClCompile Include="..\source\Engine\Exporters\PS4Exporter.cpp" />
+    <ClCompile Include="..\source\Engine\Exporters\PS5Exporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\Sega32XExporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\SegaSaturnExporter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\SegaSceneArt.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\SegaVDPConverter.cpp" />
+    <ClCompile Include="..\source\Engine\Exporters\SwitchExporter.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\3DS\System.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Exceptions.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Filesystem.cpp" />
@@ -394,6 +398,7 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClInclude Include="..\source\Libraries\stb_image.h" />
     <ClInclude Include="..\source\Libraries\stb_vorbis.h" />
     <ClInclude Include="..\source\Libraries\spng.h" />
+    <ClInclude Include="..\source\Engine\Exporters\ConsoleExport.h" />
     <ClInclude Include="..\source\Engine\Exporters\DreamcastExporter.h" />
     <ClInclude Include="..\source\Engine\Exporters\DreamcastTypes.h" />
     <ClInclude Include="..\source\Engine\Exporters\GameGearExporter.h" />
@@ -403,6 +408,8 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClInclude Include="..\source\Engine\Exporters\MegaDriveExporter.h" />
     <ClInclude Include="..\source\Engine\Exporters\MegaDriveTypes.h" />
     <ClInclude Include="..\source\Engine\Exporters\Nintendo3DSExporter.h" />
+    <ClInclude Include="..\source\Engine\Exporters\PS4Exporter.h" />
+    <ClInclude Include="..\source\Engine\Exporters\PS5Exporter.h" />
     <ClInclude Include="..\source\Engine\Exporters\Sega32XExporter.h" />
     <ClInclude Include="..\source\Engine\Exporters\Sega32XTypes.h" />
     <ClInclude Include="..\source\Engine\Exporters\SegaSaturnExporter.h" />
@@ -410,6 +417,7 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClInclude Include="..\source\Engine\Exporters\SegaSceneArt.h" />
     <ClInclude Include="..\source\Engine\Exporters\SegaVDPConverter.h" />
     <ClInclude Include="..\source\Engine\Exporters\SegaVDPTypes.h" />
+    <ClInclude Include="..\source\Engine\Exporters\SwitchExporter.h" />
     <ClInclude Include="..\source\Engine\Includes\WebStorage.h" />
     <ClInclude Include="..\source\Engine\Includes\XboxCompat.h" />
     <ClInclude Include="..\source\Engine\Rendering\Scene3DTypes.h" />

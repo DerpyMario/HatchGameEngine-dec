@@ -21,6 +21,9 @@
 #include <Engine/Exporters/SegaSaturnExporter.h>
 #include <Engine/Exporters/DreamcastExporter.h>
 #include <Engine/Exporters/Nintendo3DSExporter.h>
+#include <Engine/Exporters/PS4Exporter.h>
+#include <Engine/Exporters/PS5Exporter.h>
+#include <Engine/Exporters/SwitchExporter.h>
 #include <Engine/UI/Hierarchy.h>
 #include <Engine/UI/Inspector.h>
 #include <Engine/UI/Selection.h>
@@ -108,6 +111,19 @@ static char SegaExportPath[512] = "SegaExport";
 static char N3DSExportPath[512] = "Game.3dsx";
 static char N3DSRuntimePath[512] = "HatchGameEngine.3dsx";
 static char N3DSIconPath[512] = "";
+
+// And for the other machines that run the engine itself. A Switch export is
+// one file too; the PlayStations' are folders.
+static char SwitchExportPath[512] = "Game.nro";
+static char SwitchRuntimePath[512] = "HatchGameEngine.nro";
+static char SwitchIconPath[512] = "";
+static char PS4ExportPath[512] = "GamePS4";
+static char PS4RuntimePath[512] = "HatchGameEngine-PS4";
+static char PS4IconPath[512] = "";
+static char PS4TitleID[16] = "";
+static char PS5ExportPath[512] = "GamePS5";
+static char PS5RuntimePath[512] = "HatchGameEngine-PS5";
+static char PS5IconPath[512] = "";
 static bool Initialized = false;
 
 // Project browser.
@@ -1175,6 +1191,79 @@ void Studio::DrawScenesTab(float x, float y, float w, float h, bool split) {
             UICore::Text("goes across, scripts and all, packed into the", UI_COL_TEXT_FAINT);
             UICore::Text(".3dsx of an engine built for the 3DS. The icon is", UI_COL_TEXT_FAINT);
             UICore::Text("optional; without one the engine's is kept.", UI_COL_TEXT_FAINT);
+        }
+
+        UICore::Separator();
+        UICore::Heading("Export For Nintendo Switch / Switch 2");
+
+        if (!ResourceManager::DataFolderPath[0] && !ResourceManager::DataFilePath[0])
+            UICore::Text("Open a project to export it.", UI_COL_TEXT_FAINT);
+        else {
+            UICore::TextField("File", SwitchExportPath, sizeof(SwitchExportPath));
+            UICore::TextField("Switch engine", SwitchRuntimePath, sizeof(SwitchRuntimePath));
+            UICore::TextField("Icon (PNG)", SwitchIconPath, sizeof(SwitchIconPath));
+
+            if (UICore::Button("Nintendo Switch (.nro)")) {
+                ConsoleExportResult exported =
+                    SwitchExporter::Export(SwitchExportPath, SwitchRuntimePath, SwitchIconPath);
+
+                Studio::SetStatus("%s", exported.Message);
+                Log::Print(exported.Success ? Log::LOG_INFO : Log::LOG_ERROR, "%s", exported.Message);
+            }
+
+            UICore::Text("The whole game, packed into the .nro of an engine", UI_COL_TEXT_FAINT);
+            UICore::Text("built for the Switch or, experimentally, for the", UI_COL_TEXT_FAINT);
+            UICore::Text("Switch 2: the engine given decides which. The icon", UI_COL_TEXT_FAINT);
+            UICore::Text("is optional; without one the engine's is kept.", UI_COL_TEXT_FAINT);
+        }
+
+        UICore::Separator();
+        UICore::Heading("Export For PlayStation 4");
+
+        if (!ResourceManager::DataFolderPath[0] && !ResourceManager::DataFilePath[0])
+            UICore::Text("Open a project to export it.", UI_COL_TEXT_FAINT);
+        else {
+            UICore::TextField("Folder", PS4ExportPath, sizeof(PS4ExportPath));
+            UICore::TextField("PS4 engine folder", PS4RuntimePath, sizeof(PS4RuntimePath));
+            UICore::TextField("Icon (PNG)", PS4IconPath, sizeof(PS4IconPath));
+            UICore::TextField("Title ID", PS4TitleID, sizeof(PS4TitleID));
+
+            if (UICore::Button("PlayStation 4 (package project)")) {
+                ConsoleExportResult exported =
+                    PS4Exporter::Export(PS4ExportPath, PS4RuntimePath, PS4IconPath, PS4TitleID);
+
+                Studio::SetStatus("%s", exported.Message);
+                Log::Print(exported.Success ? Log::LOG_INFO : Log::LOG_ERROR, "%s", exported.Message);
+            }
+
+            UICore::Text("Writes the folder a package is made from, and its", UI_COL_TEXT_FAINT);
+            UICore::Text("pkg.gp4; OpenOrbis's PkgTool.Core makes the .pkg.", UI_COL_TEXT_FAINT);
+            UICore::Text("Without a title ID, one is made from the game's", UI_COL_TEXT_FAINT);
+            UICore::Text("identifier. For homebrew-enabled consoles only.", UI_COL_TEXT_FAINT);
+        }
+
+        UICore::Separator();
+        UICore::Heading("Export For PlayStation 5");
+
+        if (!ResourceManager::DataFolderPath[0] && !ResourceManager::DataFilePath[0])
+            UICore::Text("Open a project to export it.", UI_COL_TEXT_FAINT);
+        else {
+            UICore::TextField("Folder", PS5ExportPath, sizeof(PS5ExportPath));
+            UICore::TextField("PS5 engine folder", PS5RuntimePath, sizeof(PS5RuntimePath));
+            UICore::TextField("Icon (PNG)", PS5IconPath, sizeof(PS5IconPath));
+
+            if (UICore::Button("PlayStation 5 (homebrew folder)")) {
+                ConsoleExportResult exported =
+                    PS5Exporter::Export(PS5ExportPath, PS5RuntimePath, PS5IconPath);
+
+                Studio::SetStatus("%s", exported.Message);
+                Log::Print(exported.Success ? Log::LOG_INFO : Log::LOG_ERROR, "%s", exported.Message);
+            }
+
+            UICore::Text("Writes a folder for the PS5's homebrew launcher,", UI_COL_TEXT_FAINT);
+            UICore::Text("ps5-payload-websrv: copy it into /data/homebrew or", UI_COL_TEXT_FAINT);
+            UICore::Text("a homebrew folder on a USB drive. For homebrew-", UI_COL_TEXT_FAINT);
+            UICore::Text("enabled consoles only.", UI_COL_TEXT_FAINT);
         }
 
         UICore::Separator();
