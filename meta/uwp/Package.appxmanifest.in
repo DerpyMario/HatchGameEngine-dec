@@ -2,7 +2,8 @@
 <!--
   The engine as a UWP app, which is how it runs on an Xbox Series X|S (or an
   Xbox One) in Developer Mode, and on Windows. cmake/Platforms/WindowsStore.cmake
-  fills this in; --export-xbox gives an exported game its own name and identity.
+  fills this in; exporting for Xbox Series X|S gives an exported game its own
+  name and identity.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
