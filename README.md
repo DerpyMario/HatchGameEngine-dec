@@ -476,6 +476,16 @@ all:
 `tools/verify-console-export.py switch` reads an exported `.nro` back without
 any of the engine's code and checks it against the project.
 
+Without a console, an exported game can be tried in
+[Lichii](https://github.com/zortos293/Lichii), a Switch and Switch 2 emulator
+that runs homebrew `.nro` files with no keys or firmware. The sample game runs
+there: its scene, script and sound load from the `.nro`'s RomFS and it draws.
+Lichii does not yet give Switch 2 homebrew its GPU, so a Switch 2 build stops
+there with "Could not create the window: Could not initialize EGL". Lichii's own
+README warns that other sites offer fake downloads under its name; get it only
+from its GitHub releases. With no sound device, set `output_engine` to `null`
+in the `[Audio]` section of its configuration, or it stops while starting.
+
 ### Nintendo Switch 2 (experimental)
 
 There is no official way to run homebrew on a Switch 2, and this build is as
@@ -516,7 +526,7 @@ into one in the same way.
 
 | | |
 | --- | --- |
-| Status | Built and exported in CI. It has not been run on a Switch 2 here. |
+| Status | Built and exported in CI. In the Lichii emulator it starts and loads the game, but gets no GPU there (see above). It has not been run on a Switch 2 here. |
 | Licences | ounce-devkit is MIT; libounce is libnx's ISC licence; OunceVK is Mesa's licences; kaiHEN is GPL-2.0. |
 
 ### Nintendo 3DS
