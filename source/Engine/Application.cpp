@@ -12,6 +12,7 @@
 #include <Engine/Diagnostics/Memory.h>
 #include <Engine/Diagnostics/MemoryPools.h>
 #include <Engine/Diagnostics/PerformanceViewer.h>
+#include <Engine/Error.h>
 #include <Engine/Exporters/DreamcastExporter.h>
 #include <Engine/Exporters/GameGearExporter.h>
 #include <Engine/Exporters/MegaCDExporter.h>
@@ -780,6 +781,13 @@ void Application::CreateWindow() {
 		Application::WindowWidth * Application::WindowScale,
 		Application::WindowHeight * Application::WindowScale,
 		window_flags);
+
+	// Without a window, the renderer is the first to notice, and can only say
+	// that the window is not valid. SDL knows why it could not make one -- on
+	// a console it is usually that its graphics driver would not start.
+	if (!Application::Window) {
+		Error::Fatal("Could not create the window: %s", SDL_GetError());
+	}
 
 	Application::Settings->GetBool("display", "fullscreen", &Application::WindowFullscreen);
 	// SDL makes every window on the 3DS and the PlayStations fill the screen,

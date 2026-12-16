@@ -236,10 +236,10 @@ GL_ProcessedShader GLShader::ProcessFragmentShaderText(char* text) {
 std::vector<char*> GLShader::GetShaderSources(GL_ProcessedShader processed) {
 	std::vector<char*> shaderSources;
 
-	#if defined(EMSCRIPTEN)
-		// A browser compiles GLSL ES and nothing else. The vertex stage names
-		// no version, which makes it GLSL ES 1.00 there, and both stages of a
-		// program have to agree.
+	#if defined(EMSCRIPTEN) || defined(SWITCH)
+		// A browser compiles GLSL ES and nothing else, and the Switch asks for
+		// an ES context. The vertex stage names no version, which makes it
+		// GLSL ES 1.00 there, and both stages of a program have to agree.
 		std::string versionString = "#version 100\n";
 	#elif __APPLE__
 		std::string versionString = "#version 120\n";

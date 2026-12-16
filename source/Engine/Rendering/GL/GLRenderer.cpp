@@ -162,17 +162,20 @@ void GL_MakeYUVShader();
 void GL_MakeShaders() {
 	GLShader::InitIncludes();
 
+	// Making the container compiles nothing; the first shader is compiled
+	// below, and is what fails when a driver will not take the engine's
+	// shaders. Uncaught, that ended the program with no word of why.
 	try {
 		GLRenderer::ShaderShape = new GLShaderContainer();
+
+		if (Graphics::PrecompileShaders) {
+			GLRenderer::ShaderShape->Precompile();
+		}
+		else {
+			GLRenderer::ShaderShape->Init();
+		}
 	} catch (const std::runtime_error& error) {
 		Error::Fatal("Could not compile base shader! Error:\n%s", error.what());
-	}
-
-	if (Graphics::PrecompileShaders) {
-		GLRenderer::ShaderShape->Precompile();
-	}
-	else {
-		GLRenderer::ShaderShape->Init();
 	}
 
 #ifdef GL_HAVE_YUV
@@ -1563,9 +1566,14 @@ Uint32 GLRenderer::GetWindowFlags() {
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 #endif
 
-#ifdef EMSCRIPTEN
+#if defined(EMSCRIPTEN) || defined(SWITCH)
 	// WebGL 2 is OpenGL ES 3.0, and a browser offers no other profile: asking
 	// for a compatibility one gets no context at all.
+	//
+	// The Switch builds against OpenGL ES's headers and writes ES shaders, so
+	// it asks for ES too. Mesa would otherwise give it a desktop context,
+	// whose GLSL, with no version given, is 1.10 -- which does not know the
+	// precision statement an ES shader starts with, and stops there.
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 #else
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
