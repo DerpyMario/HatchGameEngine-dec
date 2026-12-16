@@ -7,13 +7,16 @@
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  IgnorableNamespaces="uap">
+  IgnorableNamespaces="uap mp">
 
   <Identity
     Name="@UWP_PACKAGE_NAME@"
     Publisher="@UWP_PUBLISHER@"
     Version="@UWP_PACKAGE_VERSION@" />
+
+  <mp:PhoneIdentity PhoneProductId="d8a7e5c2-4b3a-4f1e-9c2d-1a2b3c4d5e6f" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
     <DisplayName>@UWP_DISPLAY_NAME@</DisplayName>
