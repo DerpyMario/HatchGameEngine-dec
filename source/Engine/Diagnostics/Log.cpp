@@ -23,6 +23,12 @@ extern "C" {
 #include <Engine/Platforms/3DS/System.h>
 #endif
 
+#ifdef SWITCH
+// For svcOutputDebugString, by way of the header that includes libnx's (or
+// libounce's) <switch.h> the way the rest of the engine needs it.
+#include <Engine/Includes/StandardSDL2.h>
+#endif
+
 #include <stdarg.h>
 
 #define DEFAULT_LOG_FILENAME TARGET_NAME ".log"
@@ -321,6 +327,16 @@ void Log::Print(int sev, const char* format, ...) {
 	// than when the engine gets round to closing it.
 	std::string line = std::string(severityText) + Buffer;
 	N3DS_DebugOutput(line.c_str());
+
+	if (File) {
+		fflush(File);
+	}
+#elif defined(SWITCH)
+	// The same on the Switch and the Switch 2, where standard output goes
+	// nowhere unless nxlink is listening. An attached debugger, or an emulator,
+	// shows what is given to svcOutputDebugString.
+	std::string line = std::string(severityText) + Buffer;
+	svcOutputDebugString(line.c_str(), line.size());
 
 	if (File) {
 		fflush(File);
