@@ -342,6 +342,7 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClCompile Include="..\source\Engine\Exporters\SegaSceneArt.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\SegaVDPConverter.cpp" />
     <ClCompile Include="..\source\Engine\Exporters\SwitchExporter.cpp" />
+    <ClCompile Include="..\source\Engine\Exporters\XboxSeriesExporter.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\3DS\System.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\UWP\Entry.cpp" />
     <ClCompile Include="..\source\Engine\Platforms\Xbox\Exceptions.cpp" />
@@ -419,6 +420,7 @@ copy "$(TargetPath)" "$(SolutionDir)..\builds\win\$(TargetName)-Release.exe"</Co
     <ClInclude Include="..\source\Engine\Exporters\SegaVDPConverter.h" />
     <ClInclude Include="..\source\Engine\Exporters\SegaVDPTypes.h" />
     <ClInclude Include="..\source\Engine\Exporters\SwitchExporter.h" />
+    <ClInclude Include="..\source\Engine\Exporters\XboxSeriesExporter.h" />
     <ClInclude Include="..\source\Engine\Includes\WebStorage.h" />
     <ClInclude Include="..\source\Engine\Includes\XboxCompat.h" />
     <ClInclude Include="..\source\Engine\Rendering\Scene3DTypes.h" />

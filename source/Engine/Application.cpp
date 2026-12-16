@@ -23,6 +23,7 @@
 #include <Engine/Exporters/Sega32XExporter.h>
 #include <Engine/Exporters/SegaSaturnExporter.h>
 #include <Engine/Exporters/SwitchExporter.h>
+#include <Engine/Exporters/XboxSeriesExporter.h>
 #include <Engine/Extensions/Discord.h>
 #include <Engine/Filesystem/Directory.h>
 #include <Engine/Filesystem/File.h>
@@ -192,6 +193,9 @@ std::string Application::PS4TitleID;
 std::string Application::PS5ExportPath;
 std::string Application::PS5RuntimePath;
 std::string Application::PS5IconPath;
+std::string Application::XboxSeriesExportPath;
+std::string Application::XboxSeriesRuntimePath;
+std::string Application::XboxSeriesIconPath;
 std::string Application::ConvertModelFrom;
 std::string Application::ConvertModelTo;
 
@@ -514,6 +518,14 @@ void Application::PrintCommandLineUsage() {
 	printf("                          homebrew launcher, and exit.\n");
 	printf("  --ps5-runtime <path>    The folder the engine's PS5 build makes.\n");
 	printf("  --ps5-icon <file>       A PNG to use as the game's PS5 icon.\n");
+	printf("  --export-xbox-series <folder>\n");
+	printf("                          Write the game as the contents of a UWP\n");
+	printf("                          package for an Xbox in Developer Mode,\n");
+	printf("                          for makeappx, and exit.\n");
+	printf("  --xbox-series-runtime <folder>\n");
+	printf("                          The engine's UWP package, unzipped.\n");
+	printf("  --xbox-series-icon <file>\n");
+	printf("                          A PNG to use as the game's Xbox icon.\n");
 	printf("  --convert-model <from> <to>\n");
 	printf("                          Load a model and save it as a Hatch model.\n");
 	printf("  --help                  Show this text.\n\n");
@@ -654,6 +666,15 @@ size_t Application::ProcessCommandLineOption(std::string arg, size_t i) {
 	}
 	else if (arg == "--ps5-icon") {
 		return ReadCmdLinePath(i, PS5IconPath);
+	}
+	else if (arg == "--export-xbox-series") {
+		return ReadCmdLinePath(i, XboxSeriesExportPath);
+	}
+	else if (arg == "--xbox-series-runtime") {
+		return ReadCmdLinePath(i, XboxSeriesRuntimePath);
+	}
+	else if (arg == "--xbox-series-icon") {
+		return ReadCmdLinePath(i, XboxSeriesIconPath);
 	}
 	// A 3D scene is not the scene that is loaded -- it is a file of its own --
 	// so these are told which one to carry rather than guessing.
@@ -2506,7 +2527,8 @@ bool Application::IsExportRequested() {
 	return MegaDriveExportPath.size() || Sega32XExportPath.size() || MegaCDExportPath.size() ||
 		GameGearExportPath.size() || SegaSaturnExportPath.size() ||
 		DreamcastExportPath.size() || Nintendo3DSExportPath.size() || SwitchExportPath.size() ||
-		PS4ExportPath.size() || PS5ExportPath.size() || ConvertModelFrom.size();
+		PS4ExportPath.size() || PS5ExportPath.size() || XboxSeriesExportPath.size() ||
+		ConvertModelFrom.size();
 }
 
 // --project-dir moves into the project, so a path given relative to where the
@@ -2585,6 +2607,15 @@ bool Application::RunRequestedExport() {
 
 		ConsoleExportResult exported =
 			PS5Exporter::Export(output.c_str(), runtime.c_str(), icon.c_str());
+		REPORT_EXPORT(exported);
+	}
+	if (XboxSeriesExportPath.size()) {
+		std::string output = FromLaunchDirectory(XboxSeriesExportPath);
+		std::string runtime = FromLaunchDirectory(XboxSeriesRuntimePath);
+		std::string icon = FromLaunchDirectory(XboxSeriesIconPath);
+
+		ConsoleExportResult exported =
+			XboxSeriesExporter::Export(output.c_str(), runtime.c_str(), icon.c_str());
 		REPORT_EXPORT(exported);
 	}
 	if (SegaSaturnExportPath.size()) {

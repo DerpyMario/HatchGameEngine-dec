@@ -189,6 +189,7 @@ CPPFILES := \
 	source/Engine/Exporters/SegaSceneArt.cpp \
 	source/Engine/Exporters/SegaVDPConverter.cpp \
 	source/Engine/Exporters/SwitchExporter.cpp \
+	source/Engine/Exporters/XboxSeriesExporter.cpp \
 	source/Engine/Platforms/3DS/System.cpp \
 	source/Engine/Platforms/UWP/Entry.cpp \
 	source/Engine/Platforms/Xbox/Exceptions.cpp \
@@ -296,6 +297,7 @@ PRVHFILES := \
 	source/Engine/Exporters/SegaVDPConverter.h \
 	source/Engine/Exporters/SegaVDPTypes.h \
 	source/Engine/Exporters/SwitchExporter.h \
+	source/Engine/Exporters/XboxSeriesExporter.h \
 	source/Engine/Includes/WebStorage.h \
 	source/Engine/Includes/XboxCompat.h \
 	source/Engine/Rendering/Scene3DTypes.h \
